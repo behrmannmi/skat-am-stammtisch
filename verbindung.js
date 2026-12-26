@@ -4,7 +4,7 @@
 // Jede Nachricht ist mit einem Schlüssel aus dem Familiencode verschlüsselt. Es laufen mehrere Server gleichzeitig,
 // damit der Ausfall eines Servers nicht stört.
 {
-const ZEICHEN='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',SERVER=window.SKAT_SERVER||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const ZEICHEN='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',SERVER=window.SKAT_SERVER||['wss://mqtt.eclipseprojects.io/mqtt','wss://public.cloud.shiftr.io|public|public','wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
 const sauber=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
 const neu=()=>[...crypto.getRandomValues(new Uint8Array(10))].map(x=>ZEICHEN[x%32]).join('');
 const lies=()=>{try{return localStorage.getItem('skat.tisch')}catch{return null}};
@@ -22,11 +22,11 @@ const text=s=>{const b=TE.encode(s);return[b.length>>8,b.length&255,...b]};
 const paket=(kopf,teile)=>{let n=0;for(const t of teile)n+=t.length;const l=[];let x=n;do{let b=x%128;x=x>>7;if(x)b|=128;l.push(b)}while(x);
   const a=new Uint8Array(1+l.length+n);a[0]=kopf;a.set(l,1);let o=1+l.length;for(const t of teile){a.set(t,o);o+=t.length}return a};
 class Leitung{
-  constructor(url,thema,empfang,status){Object.assign(this,{url,thema,empfang,status,offen:false,warte:1000,rest:new Uint8Array(0)});this.auf()}
+  constructor(ziel,thema,empfang,status){const [url,name,wort]=ziel.split('|');Object.assign(this,{url,name,wort,thema,empfang,status,offen:false,warte:1000,rest:new Uint8Array(0)});this.auf()}
   auf(){if(this.ende)return;clearTimeout(this.neu);let w;try{w=this.ws=new WebSocket(this.url,'mqtt')}catch{return this.spaeter()}
     w.binaryType='arraybuffer';this.rest=new Uint8Array(0);this.gehoert=Date.now();
     const frist=setTimeout(()=>{if(!this.offen)w.close()},9000);
-    w.onopen=()=>w.send(paket(0x10,[text('MQTT'),[4,2,0,40],text('skat-'+neu())]));
+    w.onopen=()=>w.send(paket(0x10,[text('MQTT'),[4,this.name?0xc2:2,0,40],text('skat-'+neu()),...(this.name?[text(this.name),text(this.wort)]:[])]));
     w.onmessage=e=>{if(w!==this.ws)return;this.gehoert=Date.now();const d=new Uint8Array(e.data),a=new Uint8Array(this.rest.length+d.length);a.set(this.rest);a.set(d,this.rest.length);this.rest=a;this.lese()};
     w.onclose=()=>{clearTimeout(frist);if(w!==this.ws)return;if(this.offen){this.offen=false;this.status()}this.spaeter()};w.onerror=()=>{}}
   spaeter(){if(this.ende)return;clearTimeout(this.neu);this.neu=setTimeout(()=>this.auf(),this.warte+Math.random()*500);this.warte=Math.min(this.warte*2,20000)}

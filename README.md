@@ -27,7 +27,7 @@ Reine statische Seite ohne Server und ohne Build-Schritt.
 | `verbindung.js` | Familiencode und Live-Verbindung |
 | `sw.js` | Speichert die App für das Spielen ohne Internet |
 
-**Verbindung und Datenschutz:** Beim Spielen mit der Familie laufen die Nachrichten über öffentliche, kostenlose MQTT-Server (EMQX, HiveMQ, Mosquitto). Sie sind mit einem Schlüssel aus dem Familiencode verschlüsselt, Handkarten zusätzlich für den jeweiligen Spieler. Die Server sehen die IP-Adressen der Geräte, aber nicht die Inhalte. Eine Garantie, dass sie immer erreichbar sind, gibt es nicht; deshalb nutzt die App mehrere zugleich. Wer allein spielt, nutzt sie nicht. Namen, Einstellungen und Spielstände bleiben auf den Geräten der Mitspieler.
+**Verbindung und Datenschutz:** Beim Spielen mit der Familie laufen die Nachrichten über öffentliche, kostenlose MQTT-Server (Eclipse, shiftr.io, EMQX, HiveMQ). Sie sind mit einem Schlüssel aus dem Familiencode verschlüsselt, Handkarten zusätzlich für den jeweiligen Spieler. Die Server sehen die IP-Adressen der Geräte, aber nicht die Inhalte. Eine Garantie, dass sie immer erreichbar sind, gibt es nicht; deshalb nutzt die App mehrere zugleich. Wer allein spielt, nutzt sie nicht. Namen, Einstellungen und Spielstände bleiben auf den Geräten der Mitspieler.
 
 ## Lizenz
 
