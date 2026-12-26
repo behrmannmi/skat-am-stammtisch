@@ -26,13 +26,13 @@ class Leitung{
   auf(){if(this.ende)return;clearTimeout(this.neu);let w;try{w=this.ws=new WebSocket(this.url,'mqtt')}catch{return this.spaeter()}
     w.binaryType='arraybuffer';this.rest=new Uint8Array(0);this.gehoert=Date.now();
     const frist=setTimeout(()=>{if(!this.offen)w.close()},9000);
-    w.onopen=()=>w.send(paket(0x10,[text('MQTT'),[4,this.name?0xc2:2,0,40],text('skat-'+neu()),...(this.name?[text(this.name),text(this.wort)]:[])]));
+    this.stand='';w.onopen=()=>{this.stand='offen, keine Anmeldung';w.send(paket(0x10,[text('MQTT'),[4,this.name?0xc2:2,0,40],text('skat-'+neu()),...(this.name?[text(this.name),text(this.wort)]:[])]))};
     w.onmessage=e=>{if(w!==this.ws)return;this.gehoert=Date.now();const d=new Uint8Array(e.data),a=new Uint8Array(this.rest.length+d.length);a.set(this.rest);a.set(d,this.rest.length);this.rest=a;this.lese()};
-    w.onclose=()=>{clearTimeout(frist);if(w!==this.ws)return;if(this.offen){this.offen=false;this.status()}this.spaeter()};w.onerror=()=>{}}
+    w.onclose=e=>{clearTimeout(frist);if(w!==this.ws)return;this.grund=(this.stand||'keine Antwort')+', '+e.code;if(this.offen){this.offen=false;this.status()}this.spaeter()};w.onerror=()=>{}}
   spaeter(){if(this.ende)return;clearTimeout(this.neu);this.neu=setTimeout(()=>this.auf(),this.warte+Math.random()*500);this.warte=Math.min(this.warte*2,20000)}
   lese(){for(;;){const a=this.rest;let n=0,m=1,i=1,b;do{if(i>=a.length)return;b=a[i++];n+=(b&127)*m;m*=128}while(b&128&&i<6);
       if(a.length<i+n)return;const typ=a[0]>>4,qos=a[0]>>1&3,k=a.subarray(i,i+n);this.rest=a.slice(i+n);
-      if(typ===2){if(k[1]!==0){this.ws.close();return}this.ws.send(paket(0x82,[[0,1],text(this.thema),[0]]))}
+      if(typ===2){this.stand='angemeldet '+k[1];if(k[1]!==0){this.ws.close();return}this.ws.send(paket(0x82,[[0,1],text(this.thema),[0]]))}
       else if(typ===9){if(k[2]===128){this.ws.close();return}this.offen=true;this.warte=1000;this.status()}
       else if(typ===3){const l=k[0]<<8|k[1];this.empfang(k.slice(2+l+(qos?2:0)))}}}
   sende(b){if(this.offen&&this.ws.readyState===1)this.ws.send(paket(0x30,[text(this.thema),b]))}
@@ -73,7 +73,7 @@ addEventListener('pageshow',e=>{if(e.persisted&&an){leitungen.forEach(l=>l.frisc
 const raum={peers:alle,connected:()=>verbunden,onPeers(f){hoerer.add(f);melde();return()=>hoerer.delete(f)},onConnection(f){status.add(f);setTimeout(()=>f(verbunden));return()=>status.delete(f)},
   async presence(x){const vor=JSON.stringify(meins),n={...meins};for(const k in x)if(x[k]===null)delete n[k];else n[k]=JSON.parse(JSON.stringify(x[k]));if(JSON.stringify(n)===vor)return;meins=n;nr++;ganz();melde()}};
 const geht=!!(window.WebSocket&&crypto.subtle);
-window.SkatRaum={raum,eingeladen,get code(){return code},link,start,get server(){return leitungen.map(l=>[l.url,l.offen])},
+window.SkatRaum={raum,eingeladen,get code(){return code},link,start,get server(){return leitungen.map(l=>[l.url.replace('wss://','').split(/[:/]/)[0],l.offen,l.grund||''])},
   wechsel(s){const c=sauber(s);if(c.length<6)return false;location.href=location.pathname+'?tisch='+c;return true}};
 window.claude={use:async n=>n==='room'&&geht?raum:null};
 

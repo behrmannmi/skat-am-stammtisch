@@ -172,7 +172,7 @@ function famHTML(tisch,leiter){
   if(Net.state==='none')return '<p class="note">Dieser Browser kann keine Live-Verbindung aufbauen. Allein spielen geht trotzdem.</p>';
   const an=Net.conn,leute=Net.leute(),tabs=Net.tables().map(p=>safeV(p.presence.t.v)),frei=v=>v.pl.filter(q=>q[2]==='o').length;
   const kopf=`<div class="stat ${an?'an':''}" role="status"><i></i><div><b>${an?'Verbunden':'Verbindung wird aufgebaut …'}</b>${an?`<br>${leute.length?`Gerade da: ${leute.map(l=>esc(l[0])).join(', ')}`:'Sonst ist gerade niemand da.'}`:''}</div>${leute.map(l=>img(l[1],'av','width:40px')).join('')}</div>`;
-  const code=`<div class="fam"><b>Euer Familiencode: ${SkatRaum.code}</b><p class="note">Alle müssen denselben Code haben. Der Einladungslink enthält ihn schon.</p><div class="seg"><button class="b" data-a="einladen" id="einladen">Einladung teilen</button><button class="b" data-a="code" id="code">Anderen Code eingeben</button></div><p class="note" id="geteilt" role="status"></p></div>`;
+  const code=`<div class="fam"><b>Euer Familiencode: ${SkatRaum.code}</b><p class="note">Alle müssen denselben Code haben. Der Einladungslink enthält ihn schon.</p><div class="seg"><button class="b" data-a="einladen" id="einladen">Einladung teilen</button><button class="b" data-a="code" id="code">Anderen Code eingeben</button></div><p class="note" id="geteilt" role="status"></p><button class="b" data-a="netz" id="netz">Verbindung prüfen</button></div>`;
   if(tabs.length)return kopf+`<div class="tables">${tabs.map(v=>`<div class="tb">${img(v.pl[0][1],'av','width:52px')}<div><b>Tisch von ${esc(v.pl[0][0])}</b><br>${v.ph==='lobby'?frei(v)?`${frei(v)===1?'1 Platz':frei(v)+' Plätze'} frei`:'voll':'Partie läuft'}</div>${v.ph==='lobby'&&frei(v)||v.tid===set.last?`<button class="b p" data-join="${esc(v.tid)}">${v.ph==='lobby'?'Mitspielen':'Wieder einsteigen'}</button>`:''}</div>`).join('')}</div>`+code;
   if(leiter)return kopf+`<h2>Du bist Spielleiter</h2><p class="note">Du legst die Einstellungen für alle fest.</p>${tisch}<button class="b p" id="go" data-a="open" ${an?'':'disabled'}>Tisch eröffnen</button><button class="b" data-a="rolle" data-v="" id="zurueck">Zurück</button>`;
   if(Net.rolle==='gast')return kopf+`<div class="fam"><b>Du spielst mit</b><p class="note">Sobald der Spielleiter den Tisch eröffnet, sitzt du automatisch mit dran.</p><button class="b" data-a="rolle" data-v="" id="zurueck">Zurück</button></div>`+code;
@@ -302,6 +302,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
   if(d.claim){$('dlg').close();act({k:'claim',no:V.no,kind:+d.claim});return}
   const a=d.a;if(!a)return;
   if(a==='rolle'){Net.rolle=d.v||null;Net.peers();return}
+  if(a==='netz'){dlg('Verbindung',`<p>Eine funktionierende Leitung genügt.</p>${SkatRaum.server.map(([n,o,g])=>`<p><b>${esc(n)}</b>: ${o?'verbunden':'nicht verbunden'}${!o&&g?` (${esc(g)})`:''}</p>`).join('')}<p>Andere Geräte mit eurem Code: ${Net.leute().length}. Fassung 6.</p>`);return}
   if(a==='einladen'){const u=SkatRaum.link(),ok=t=>{const e=$('geteilt');if(e)e.textContent=t};
     if(navigator.share)navigator.share({title:'Skat am Stammtisch',text:'Spiel mit uns Skat:',url:u}).catch(()=>{});
     else navigator.clipboard?.writeText(u).then(()=>ok('Link kopiert: '+u),()=>ok(u))??ok(u);return}
