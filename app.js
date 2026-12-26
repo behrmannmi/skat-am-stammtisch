@@ -32,6 +32,10 @@ function newGame(net){store.set('zu',null);
 function newDeal(){const n=G.cfg.n,d=deal();if(G.no)G.dealer=(G.dealer+1)%n;else G.dealer=Math.random()*n|0;G.no++;
   const act=n===3?[1,2,3].map(i=>(G.dealer+i)%n):[1,2,3].map(i=>(G.dealer+i)%n);
   G.D={act,o:d.h.map(h=>h.slice()),h:d.h,sk:d.skat,b:newBid(),say:['','',''],lim:[],a:null,d:null,S:null,lt:null,res:null,rdy:[],pt:null};G.ph='bid';G.key++}
+// Tisch zurücksetzen: Spielstand weg, alle Menschen behalten ihren Platz, auch wer gerade nicht verbunden ist
+function reset(){if(!G?.net)return;clearTimeout(timer);ff=hold=false;const pl=G.pl.filter(p=>p.k==='me'||p.rid);
+  pl.forEach(p=>{if(p.k==='bot'){p.k='net';p.off=true}if(p.k==='net')p.st=true});while(pl.length<4)pl.push({name:'',av:0,k:'open'});
+  G.pl=pl;Object.assign(G,{cfg:{...G.cfg,n:4},t0:Date.now(),no:0,dealer:0,list:[],D:null,ph:'lobby',key:G.key+1});changed()}
 const actorPos=()=>G.ph==='bid'?bidActor(G.D.b):G.ph==='hand'||G.ph==='drop'?G.D.d:G.ph==='play'?turnOf(G.D.S):-1;
 const actor=()=>{const p=actorPos();return p<0?-1:G.D.act[p]};
 const sees=(a)=>a.ouv;
@@ -135,7 +139,7 @@ const Net={einl:null,room:null,state:'wait',kp:null,pk:null,keys:{},join:null,se
       if(i<0){if(G.ph!=='lobby')continue;i=G.pl.findIndex(q=>q.k==='open');if(i<0)continue;G.pl[i]={k:'net',rid:j.rid};ch=true}
       const q=G.pl[i];if(q.pk!==j.pk||q.off||q.k==='bot'){Object.assign(q,{pk:j.pk,off:false,k:'net',name:clean(j.name)||'Gast',av:int(j.av,0,3)?j.av:0});ch=true}
       if(typeof j.a==='string'&&q.la!==j.a){q.la=j.a;try{const x=await this.dec(q.pk,j.a);if(G&&apply(i,x))ch=true}catch(e){}}}
-    G?.pl.forEach(q=>{if(q.k==='net'&&!q.off&&!here.some(p=>p.presence.j.rid===q.rid)){if(G.ph==='lobby'){delete q.rid;q.k='open';q.name=''}else q.off=true;ch=true}});
+    G?.pl.forEach(q=>{if(q.k==='net'&&!q.off&&!here.some(p=>p.presence.j.rid===q.rid)){if(G.ph==='lobby'&&!q.st){delete q.rid;q.k='open';q.name=''}else q.off=true;ch=true}});
     if(ch&&G)changed()},
   async guestSide(){const p=this.tables().find(p=>p.presence.t.v.tid===this.join.tid);
     if(!p&&(!V||V.ph==='lobby')){const a=this.offen()[0];if(a){this.last=null;this.enter(a.presence.t.v.tid);return}}
@@ -190,10 +194,12 @@ function lobbyHTML(){const host=!!G,da=V.pl.filter(p=>p[2]!=='o').length,open=V.
     :`<button class="b p" data-a="begin" data-v="4">Karten geben<small>Zu viert, der Geber setzt immer aus</small></button>`;
   return `<div class="top"><div><b>Tisch von ${L}</b></div><button data-a="quit">Verlassen</button></div>
 <div class="lob" style="display:grid;gap:16px;justify-items:center;margin:auto;padding:16px 4px;text-align:center"><h2>${host?da===1?'Dein Tisch ist offen':da===4?'Der Tisch ist voll':`${da-1===1?'Ein Mitspieler ist':da-1+' Mitspieler sind'} da`:'Du sitzt mit am Tisch'}</h2>
-<div class="sitze">${V.pl.map((p,i)=>`<div class="seat" style="--ring:${RING[i]}">${p[2]==='o'?'<div class="av frei">frei</div>':img(p[1])}<b>${p[2]==='o'?'&nbsp;':esc(p[0])}</b><span class="tag">${p[2]==='o'?'&nbsp;':i?'spielt mit':'Spielleiter'}</span></div>`).join('')}</div>
+<div class="sitze">${V.pl.map((p,i)=>`<div class="seat" style="--ring:${RING[i]}">${p[2]==='o'?'<div class="av frei">frei</div>':img(p[1])}<b>${p[2]==='o'?'&nbsp;':esc(p[0])}</b><span class="tag">${p[2]==='o'?'&nbsp;':p[3]?'nicht verbunden':i?'spielt mit':'Spielleiter'}</span>${host&&i&&p[3]?`<button class="b klein" data-a="frei" data-v="${i}">Platz freigeben</button>`:''}</div>`).join('')}</div>
 ${host?`${open?`<a class="b wa" id="wa" href="https://wa.me/?text=${encodeURIComponent(waText())}" target="_blank" rel="noopener">${da>1?'Noch jemanden per WhatsApp einladen':'Per WhatsApp einladen'}</a>${da===1?'<p class="note">WhatsApp öffnet sich mit fertigem Text. Du wählst aus, wer die Einladung bekommt, und tippst auf Senden. Komm danach hierher zurück, dann können die anderen Platz nehmen.</p>':''}`:''}
 <div class="wahl los">${start}</div>
 ${da<=3?`<div class="f"><span>${da===3?'Falls ein Computer mitspielt: Stärke':'Stärke des Computers'}</span>${seg('level',LN.map((l,i)=>[i,l]))}</div>`:''}
+<div class="f"><span>Kartenblatt für alle</span>${seg('deck',[['fr2','Französisch'],['de','Deutsch']])}</div>
+<div class="f"><span>Länge</span>${seg('rounds',[[1,'1 Runde'],[3,'3 Runden'],[12,'Serie, 12 Runden'],[0,'Ohne Ende']])}</div>
 <div class="seg" style="justify-content:center">${open?'<button class="b" data-a="einladen">Einladung anders teilen</button>':''}<button class="b" data-a="netz">Verbindung prüfen</button></div><p class="note" id="geteilt" role="status"></p>
 <p class="note">${Net.conn?'Verbunden.':'Verbindung wird aufgebaut …'} Lass die App bei dir während der Partie offen.</p>`:`<p class="note">${L} ist Spielleiter und gibt gleich die Karten.</p>`}</div>`}
 function seat(p,cls=''){const i=V.act[p],P=V.pl[i],on=V.w===p,decl=V.d===p&&V.ph!=='bid',me=cls==='me';
@@ -214,7 +220,7 @@ function gameHTML(){
   const g=V.a?V.a.g:V.ph==='drop'||handMode?gs:null,LG=V.ph==='play'&&mine?legal(h,V.t,V.a.g):[];
   const H=mp<0?'':sortH(h.filter(c=>!os.includes(c)),g).map(c=>{const dr=V.ph==='drop'&&mine&&!os.length,ok=LG.includes(c),dis=!(ok||dr);
     return `<div>${card(c,`${sel.includes(c)?'up':''} ${set.hilf&&rat?.k===ratKey()&&rat.c===c?'gutk':''} ${V.ph==='play'&&mine&&!ok?'no':''} ${V.ph==='drop'&&mine&&V.x.sk?.includes(c)&&!sel.includes(c)?'nu':''}`,`data-c="${c}" id="c${c}" ${dis?'disabled':''} ${dr?`aria-pressed="${sel.includes(c)}"`:''}`,'button')}</div>`}).join('');
-  const top=`<div class="top"><div>${V.rd?`${V.no}/${V.rd*V.n}`:`Spiel ${V.no}`}</div>${V.lt?'<button data-a="last">Letzter Stich</button>':''}<button data-a="list">Liste</button><button data-a="rules">Regeln</button><button data-a="quit">Menü</button></div>`;
+  const top=`<div class="top"><div>${V.rd?`${V.no}/${V.rd*V.n}`:`Spiel ${V.no}`}</div>${V.lt?'<button data-a="last">Letzter Stich</button>':''}<button data-a="list">Liste</button><button data-a="rules">Regeln</button><button data-a="${G?.net?'tischmenu':'quit'}">Menü</button></div>`;
   const off=V.pl.findIndex((p,i)=>p[3]&&p[2]==='n');
   if(V.ph==='end'||V.ph==='over')return top+(V.ph==='end'?resHTML()+(G?.net&&off>0?`<div id="dock"><button class="b" data-a="sub" data-v="${off}">Computer für ${esc(V.pl[off][0])} einsetzen</button></div>`:''):overHTML());
   return top+`
@@ -267,7 +273,7 @@ function resHTML(){const r=V.res,hu=V.pl.map((p,i)=>i).filter(i=>V.pl[i][2]!=='b
 ${bar?`<div class="eb"><div><b>${r.eyes}</b> Augen für ${du?'dich':esc(P[0])}</div><div>${V.me>=0&&!du&&V.act.includes(V.me)?'Ihr':'Gegenspieler'} <b>${120-r.eyes}</b></div><div class="br" role="img" aria-label="${r.eyes} zu ${120-r.eyes} Augen"><i style="width:${r.eyes/1.2}%"></i></div></div>`:''}<div class="why">${why()}</div>`}
 <div class="stw"><h3 style="font-size:18px;margin-bottom:8px">Spielstand</h3><div class="st">${V.pl.map((p,i)=>`<div class="${i===A&&!r.pass?'ch':''}">${img(p[1],'av',`--ring:${RING[i]}`)}<span>${nm(i)}</span><b>${String(V.tt[i][0]).replace('-','−')}</b></div>`).join('')}</div></div>
 <div class="bt"><button class="b p" data-a="next" ${done?'disabled':''}>${done?'Warte auf '+wait.map(nm).join(', '):V.ld_?'Zur Abrechnung':'Nächstes Spiel'}</button><button class="b" data-a="cards">Blätter ansehen</button></div></section>`}
-function overHTML(){const o=V.pl.map((_,i)=>[i,sf(i)]).sort((a,b)=>b[1].s-a[1].s);return `<section class="res ov"><h2>${finalLine()}</h2><div class="rk">${o.map(([i,f],k)=>`<div class="${k?'':'ch'}"><em>${o.findIndex(x=>x[1].s===f.s)+1}.</em>${img(V.pl[i][1],'av',`--ring:${RING[i]}`)}<span>${nm(i)}<small>${f.w} gewonnen, ${f.l} verloren</small></span><b>${String(f.s).replace('-','−')}</b></div>`).join('')}</div><div class="bt"><button class="b p" data-a="list">Abrechnung ansehen</button><button class="b" data-a="quit">Zum Menü</button></div></section>`}
+function overHTML(){const o=V.pl.map((_,i)=>[i,sf(i)]).sort((a,b)=>b[1].s-a[1].s);return `<section class="res ov"><h2>${finalLine()}</h2><div class="rk">${o.map(([i,f],k)=>`<div class="${k?'':'ch'}"><em>${o.findIndex(x=>x[1].s===f.s)+1}.</em>${img(V.pl[i][1],'av',`--ring:${RING[i]}`)}<span>${nm(i)}<small>${f.w} gewonnen, ${f.l} verloren</small></span><b>${String(f.s).replace('-','−')}</b></div>`).join('')}</div>${V.t0&&!G?`<p class="note">${esc(V.pl[0][0])} kann mit derselben Runde eine neue Partie starten. Bleib dafür einfach hier.</p>`:''}<div class="bt">${G?.net?'<button class="b p" data-a="reset">Neue Partie, gleiche Runde</button>':''}<button class="b ${G?.net?'':'p'}" data-a="list">Abrechnung ansehen</button><button class="b" data-a="quit">Zum Menü</button></div></section>`}
 const sf=i=>{const t=V.tt[i],l=V.tt.reduce((s,x,j)=>s+(j===i?0:x[2]),0);return {p:t[0],w:t[1],l:t[2],b:(t[1]-t[2])*50,o:l*(V.n===4?30:40),s:t[0]+(t[1]-t[2])*50+l*(V.n===4?30:40)}};
 function finalLine(){const s=V.pl.map((_,i)=>sf(i).s),m=Math.max(...s),w=s.map((x,i)=>x===m?i:-1).filter(i=>i>=0);return w.length>1?`Gleichstand mit ${m} Punkten: ${w.map(nm).join(' und ')}.`:`${nm(w[0])} ${w[0]===V.me?'gewinnst':'gewinnt'} mit ${m} Punkten.`}
 function dlg(t,html){$('dlg').innerHTML=`<div class="hd"><h2>${t}</h2><button class="b" data-a="close">Schließen</button></div>${html}`;if(!$('dlg').open)$('dlg').showModal()}
@@ -330,7 +336,7 @@ function grund(S,p,c){const g=S.g,F=FS[g],h=S.h[p],me=p===S.d,un=~(S.seen|maskOf
   const blank=F[c]!==F[t[0]]&&!rest&&!tr&&h.some(x=>F[x]===4);
   return `${cn(w)} liegt vorn und gehört ${name(wp)}. ${eye(c)<=4?'Gib so wenig Augen wie möglich':'Etwas Billigeres lohnt sich hier nach meiner Rechnung nicht'}${blank?`, und danach kannst du ${fn(F[c])} stechen`:''}.`}
 function berate(){const mp=V.act?.indexOf(V.me)??-1;if(mp<0||!V.x.h)return null;const h=V.x.h,k=ratKey(),mine=V.w===mp;
-  if(V.ph==='bid'){const id=V.tid+'.'+V.no;if(reizRat?.id!==id)reizRat={id,...reizTipp(h,mp)};const {lim,gut:x,risk:y}=reizRat,[,,val,turn,st]=V.b,
+  if(V.ph==='bid'){const id=[V.tid,V.t0,V.no].join('.');if(reizRat?.id!==id)reizRat={id,...reizTipp(h,mp)};const {lim,gut:x,risk:y}=reizRat,[,,val,turn,st]=V.b,
       sp=z=>z.g===5?z.wert===46?'Null ouvert':'Null':GN[z.g],n=st===3?18:turn?val:nextBid(val),
       tz=z=>`${z.tr===1?'nur ein Trumpf':`nur ${z.tr} Trümpfe`}${z.bu?z.bu===1?', davon ein Bube':'':' und kein Bube'}`,
       was=x?`${sp(x)} ist ein gutes Spiel.${x.wert>lim?` Rein rechnerisch zählt es ${x.wert}, aber liegt ein Bube im Skat, wird es weniger.`:''}`
@@ -360,7 +366,7 @@ ${g===5?'':`<h3>Merksätze</h3><p>${mp===V.d?'Zieh zuerst Trumpf, damit deine As
 function hilfe(){if(!set.hilf||!V||!V.act||rat?.k===ratKey())return;clearTimeout(hilfe.z);const k=ratKey();hilfe.z=setTimeout(()=>{if(!V||ratKey()!==k)return;try{rat=berate()||{k,t:''}}catch(e){console.error(e);rat={k,t:''}}render()},60)}
 const hilfZeile=()=>{if(!set.hilf||!V.act?.includes(V.me))return '';const t=rat?.k===ratKey()?rat.t:'…';return t?`<div class="hilf"><span>${t}</span><button data-a="mehr" id="mehr">${V.a?'Karten zählen':'Rechnung zeigen'}</button></div>`:''};
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||t.disabled)return;const d=t.dataset;
-  if(d.set){set[d.set]=JSON.parse(d.v);if(d.set==='n'||d.set==='mode')set.more=set.n-1;saveSet();render();return}
+  if(d.set){set[d.set]=JSON.parse(d.v);if(d.set==='n'||d.set==='mode')set.more=set.n-1;saveSet();if(G?.net&&G.ph==='lobby'){Object.assign(G.cfg,{deck:set.deck,rounds:set.rounds});G.key++;changed()}else render();return}
   if(d.pick){const v=+d.v;if(d.pick==='me'){const i=set.opp.indexOf(v);if(i>=0)set.opp[i]=set.av;set.av=v}else{const k=+d.pick,i=set.opp.slice(0,set.n-1).indexOf(v),o=set.opp[k];if(v===set.av)set.av=o;else if(i>=0)set.opp[i]=o;set.opp[k]=v}saveSet();render();return}
   if(d.join){Net.last=null;Net.full=false;Net.enter(d.join);render();return}
   if(d.bid){act({k:'bid',v:JSON.parse(d.bid)});return}
@@ -372,7 +378,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
   if(a==='platz'){if(!clean(set.name)){const e=$('name');e.focus();e.scrollIntoView({block:'center'});return}Net.warteName=false;Net.peers();return}
   if(a==='absagen'){Net.einl=null;store.set('einl',null);render();return}
   if(a==='zurueck'){Net.lade(store.get('letzter').code);return}
-  if(a==='netz'){dlg('Verbindung',`<p>Eine funktionierende Leitung genügt.</p>${SkatRaum.server.map(([n,o,g])=>`<p><b>${esc(n)}</b>: ${o?'verbunden':'nicht verbunden'}${!o&&g?` (${esc(g)})`:''}</p>`).join('')}<p>Andere Geräte an diesem Tisch: ${Net.leute().length}. Fassung 9.</p>`);return}
+  if(a==='netz'){dlg('Verbindung',`<p>Eine funktionierende Leitung genügt.</p>${SkatRaum.server.map(([n,o,g])=>`<p><b>${esc(n)}</b>: ${o?'verbunden':'nicht verbunden'}${!o&&g?` (${esc(g)})`:''}</p>`).join('')}<p>Andere Geräte an diesem Tisch: ${Net.leute().length}. Fassung 10.</p>`);return}
   if(a==='einladen'){const u=SkatRaum.link(G?.code),ok=t=>{const e=$('geteilt');if(e)e.textContent=t};
     if(navigator.share)navigator.share({title:'Skat am Stammtisch',text:`${clean(set.name)||'Jemand'} lädt dich zum Skat ein:`,url:u}).catch(()=>{});
     else navigator.clipboard?.writeText(u).then(()=>ok('Link kopiert: '+u),()=>ok(u))??ok(u);return}
@@ -383,7 +389,10 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
   else if(a==='begin'){if(!G||G.ph!=='lobby')return;const pl=G.pl.filter(p=>p.k!=='open'),n=Math.max(pl.length,+d.v===4?4:3),used=pl.map(p=>p.av);
     while(pl.length<n){const f=[0,1,2,3].find(x=>!used.includes(x))??pl.length;used.push(f);pl.push(bot(pl.length,f))}
     G.pl=pl;G.cfg.n=n;G.cfg.level=set.level;newDeal();changed()}
-  else if(a==='quit'){clearTimeout(timer);if(G){const net=G.net,ov=G.ph==='over'||G.ph==='lobby';G=null;V=null;if(ov)store.set('game',null);store.set('zu',1);if(net)Net.close();render()}else Net.leave()}
+  else if(a==='tischmenu')dlg('Tisch',`<div class="wahl"><button class="b p" data-a="reset">Tisch zurücksetzen<small>Alle Mitspieler bleiben am Tisch</small></button><button class="b" data-a="quit">Tisch verlassen</button></div><p>Beim Zurücksetzen kommen alle wieder in den Warteraum. Das laufende Spiel und der Spielstand werden gelöscht. Danach kannst du Kartenblatt und Länge neu wählen und die Karten geben.</p>`)
+  else if(a==='reset'){$('dlg').close();reset()}
+  else if(a==='frei'){const p=G?.pl[+d.v];if(G?.ph==='lobby'&&p?.k==='net'&&p.off){G.pl[+d.v]={name:'',av:0,k:'open'};G.key++;changed()}}
+  else if(a==='quit'){$('dlg').close();clearTimeout(timer);if(G){const net=G.net,ov=G.ph==='over'||G.ph==='lobby';G=null;V=null;if(ov)store.set('game',null);store.set('zu',1);if(net)Net.close();render()}else Net.leave()}
   else if(a==='sub'){const p=G.pl[+d.v];p.k='bot';p.off=false;changed()}
   else if(a==='both'){taken=V.x.sk.slice();render()}
   else if(a==='ff'){ff=true;render();loop()}
@@ -404,7 +413,7 @@ document.addEventListener('skat-neu',()=>{if(!V)render()});
 saveSet();const hot=window.claude?.hot;hot?.snapshot?.(()=>({run:!!G}));
 const boot=()=>{const g=oldNames(store.get('game')),ein=SkatRaum.eingeladen,j=store.get('join'),e=store.get('einl'),jung=x=>x&&Date.now()-(x.t||0)<FRISCH;
   if(ein&&!(g?.net&&g.code===ein)&&!(j&&j.code===ein))Net.lade(ein);
-  else if(g?.net&&g.code&&g.ph!=='over'&&Date.now()-(g.t0||0)<FRISCH&&!store.get('zu')){G=g;changed()}
+  else if(g?.net&&g.code&&Date.now()-(g.t0||0)<FRISCH&&!store.get('zu')){G=g;changed()}
   else if(jung(j)&&j.code){Net.join=j;render()}
   else{if(jung(e)&&e.code){Net.einl={...e,seit:Date.now()};setTimeout(()=>{if(!V)render()},9000)}render()}
   if(!clean(set.name))Net.warteName=true;Net.init()};
