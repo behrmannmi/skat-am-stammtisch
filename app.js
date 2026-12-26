@@ -1,0 +1,316 @@
+// Copyright (c) 2026 Michael Behrmann. Alle Rechte vorbehalten. Siehe LICENSE.
+{
+const AV=window.AVATARE;['Karl','Heinz','Erna','Helga'].forEach((n,i)=>AV[i].name=n);
+const oldNames=g=>{g?.pl?.forEach(p=>{if(p.k==='bot'&&['Kenji','Ren','Yuki','Hana'].includes(p.name))p.name=AV[p.av].name});return g};
+AV.forEach(a=>a.src='data:image/svg+xml;utf8,'+encodeURIComponent(a.svg));
+const RING=['#ffc83d','#5cc8ff','#8be28b','#ff9ad0'],LN=['Leicht','Mittel','Schwer'];
+const DE=[0,1,2,3].map(i=>`<i class="su" style="--s:${i}"></i>`);
+let SYM,RN,GN,SU,RL;
+function setDeck(){const de=set.deck==='de';SU=de?['Schellen','Rot','Grün','Eichel']:['Karo','Herz','Pik','Kreuz'];GN=[...SU,'Grand','Null'];RL=['7','8','9',de?'Ober':'Dame','König','10',de?'Daus':'Ass',de?'Unter':'Bube'];RN=['7','8','9',de?'O':'D','K','10',de?'D':'A',de?'U':'B'];SYM=de?DE:['♦\uFE0E','♥\uFE0E','♠\uFE0E','♣\uFE0E']}
+const dt=t=>set.deck!=='de'?t:t.replace(/Kreuz-Bube/g,'Eichel-Unter').replace(/Buben/g,'Unter').replace(/Bube/g,'Unter').replace(/Dame/g,'Ober').replace(/Ass/g,'Daus').replace(/Kreuz/g,'Eichel').replace(/Pik/g,'Grün').replace(/Herz/g,'Rot').replace(/Karo/g,'Schellen');
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),uid=()=>Math.random().toString(36).slice(2,10);
+const store={get(k){try{return JSON.parse(localStorage.getItem('skat.'+k))}catch{return null}},set(k,v){try{v===null?localStorage.removeItem('skat.'+k):localStorage.setItem('skat.'+k,JSON.stringify(v))}catch{}}};
+const int=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b,clean=s=>String(s??'').replace(/[\u0000-\u001f\u200b-\u202e]/g,'').trim().slice(0,14);
+let set={name:'',av:1,mode:SkatRaum.eingeladen?'net':'solo',n:3,level:1,rounds:12,more:1,opp:[0,2,3],deck:'fr2',speed:900,rid:uid(),...store.get('set')};
+if(set.deck!=='de')set.deck='fr2';
+if(SkatRaum.eingeladen&&!store.get('code')){set.mode='net'}store.set('code',SkatRaum.code);
+if(!set.mv){set.mv=1;set.more=3}
+const saveSet=()=>store.set('set',set);
+let G=null,V=null,timer=null,ff=false,sel=[],gs=null,opt={},handMode=false,lastKey=null,lastT='',tip=null,taken=[];
+// Skatkarten, die offen in der Mitte liegen und noch nicht angetippt wurden
+const openSk=()=>V?.ph==='drop'&&V.act[V.w]===V.me?(V.x.sk||[]).filter(c=>!taken.includes(c)):[];
+
+// ---------- Spielleitung (läuft auf dem Gerät des Gastgebers) ----------
+const bot=(i,used)=>{let a=used;return {name:AV[a].name,av:a,k:'bot'}};
+function newGame(net){
+  const me={name:clean(set.name)||'Spieler',av:set.av,k:'me'},pl=[me],free=[0,1,2,3].filter(a=>a!==set.av);
+  if(net){for(let i=1;i<set.n;i++)pl.push(i<=Math.min(set.more,set.n-1)?{name:'',av:0,k:'open'}:bot(i,free.pop()))}
+  else for(let i=0;i<set.n-1;i++)pl.push(bot(i,set.opp[i]));
+  G={tid:uid(),net,cfg:{n:set.n,level:set.level,rounds:set.rounds},pl,no:0,dealer:set.n-1,list:[],key:0,D:null,ph:net?'lobby':'bid'};
+  if(!net)newDeal();}
+function newDeal(){const n=G.cfg.n,d=deal();if(G.no)G.dealer=(G.dealer+1)%n;else G.dealer=Math.random()*n|0;G.no++;
+  const act=n===3?[1,2,3].map(i=>(G.dealer+i)%n):[1,2,3].map(i=>(G.dealer+i)%n);
+  G.D={act,o:d.h.map(h=>h.slice()),h:d.h,sk:d.skat,b:newBid(),say:['','',''],lim:[],a:null,d:null,S:null,lt:null,res:null,rdy:[],pt:null};G.ph='bid';G.key++}
+const actorPos=()=>G.ph==='bid'?bidActor(G.D.b):G.ph==='hand'||G.ph==='drop'?G.D.d:G.ph==='play'?turnOf(G.D.S):-1;
+const actor=()=>{const p=actorPos();return p<0?-1:G.D.act[p]};
+const sees=(a)=>a.ouv;
+function finish(up){const D=G.D,a=D.a,S=D.S;let r;
+  if(a){r=up?score({...a},a.g===5?0:31,1,10):score(a,S.eyes,S.dt,S.n);if(up){r.won=false;r.pts=-2*r.value;r.up=true}
+    D.res={...r,eyes:S.eyes,dt:S.dt};G.list.push([`${a.g}${a.hand?1:0}${a.sa?1:0}${a.swa?1:0}${a.ouv?1:0}`,D.act[D.d],r.pts])}
+  else{D.res={pass:true};G.list.push(['-',-1,0])}
+  G.ph='end'}
+const lastDeal=()=>G.cfg.rounds>0&&G.no>=G.cfg.rounds*G.cfg.n;
+function apply(pi,x){ // Zug von Spieler pi prüfen und ausführen
+  const D=G.D;if(!D||!x)return false;
+  if(x.k==='claim'){const p=D.act.indexOf(pi),S=D.S;if(p<0||x.no!==G.no||!['play','trick'].includes(G.ph)||finished(S,D.a)||!int(x.kind,0,2)||(x.kind===0)!==(D.a.g===5))return false;
+    const r=claim(S,D.a,p,x.kind);if(!r){D.nx=pi;G.key++;return true}
+    D.pt=null;D.res={...r.sc,eyes:r.fin,dt:S.dt,cl:{by:p,kind:x.kind,ok:r.ok,ref:r.ref,e:r.eyes,n:S.h[p].length}};D.left=S.h.map(h=>h.slice());
+    G.list.push([`${D.a.g}${D.a.hand?1:0}${D.a.sa?1:0}${D.a.swa?1:0}${D.a.ouv?1:0}`,D.act[D.d],r.sc.pts]);G.ph='end';G.key++;return true}
+  if(x.key!==G.key)return false;D.nx=-1;
+  if(G.ph==='end'){if(x.k!=='next'||D.rdy.includes(pi))return false;D.rdy.push(pi);
+    if(G.pl.every((p,i)=>p.k==='bot'||D.rdy.includes(i))){if(lastDeal()){G.ph='over';G.key++}else newDeal()}return true}
+  if(pi!==actor())return false;const p=actorPos(),b=D.b;
+  if(G.ph==='bid'){if(x.k!=='bid')return false;const v=x.v;
+    if(b.stage<3&&b.turn==='call'){if(v!==false&&!(BIDS.includes(v)&&v>b.val))return false}else if(v!==true&&v!==false)return false;
+    D.say[p]=v===false?'Passe':v===true?'Ja':'Ja';bidAct(b,v);G.key++;
+    if(b.win===-1)finish();else if(b.win!==null){D.d=b.win;G.ph='hand'}return true}
+  const h=D.h[p];
+  if(G.ph==='hand'){
+    if(x.k==='skat'){D.h[p]=[...h,...D.sk];G.ph='drop';G.key++;return true}
+    if(x.k!=='hand'||!int(x.g,0,5))return false;const nu=x.g===5,ouv=!!x.ouv,swa=!nu&&(!!x.swa||ouv),sa=!nu&&(!!x.sa||swa);
+    if(nu&&nullVal(true,ouv)<b.val)return false;
+    startPlay({g:x.g,hand:true,sa,swa,ouv,bid:b.val,cards:[...h,...D.sk]});return true}
+  if(G.ph==='drop'){const dr=x.drop;if(x.k!=='drop'||!int(x.g,0,5)||!Array.isArray(dr)||dr.length!==2||dr[0]===dr[1]||!dr.every(c=>h.includes(c)))return false;
+    const nu=x.g===5,ouv=nu&&!!x.ouv;if(nu&&nullVal(false,ouv)<b.val)return false;
+    const cards=h.slice();D.h[p]=h.filter(c=>!dr.includes(c));D.sk=dr.slice();startPlay({g:x.g,hand:false,sa:false,swa:false,ouv,bid:b.val,cards});return true}
+  if(G.ph==='play'){const S=D.S;
+    if(x.k==='up'){if(p!==S.d||S.h[p].length<9)return false;finish(true);G.key++;return true}
+    if(x.k!=='card'||!legal(S.h[p],S.t,S.g).includes(x.c))return false;
+    if(p===S.d)S.dp.push(x.c);const r=play(S,x.c);if(r){D.lt=r;D.pt=r;G.ph='trick'}G.key++;return true}
+  return false}
+function startPlay(a){const D=G.D;D.a=a;D.S=startS(D.h,D.d,a.g,D.sk);D.say=['','',''];G.ph='play';G.key++}
+function botAct(ms){const D=G.D,p=actorPos(),b=D.b,lv=G.cfg.level,key=G.key;
+  if(G.ph==='bid'){const L=D.lim[p]??=botLimit(D.h[p],p,lv).lim;
+    return {key,k:'bid',v:b.stage===3?L>=18:b.turn==='call'?(nextBid(b.val)<=L?nextBid(b.val):false):b.val<=L}}
+  if(G.ph==='hand'){const h=botHand(D.h[p],p,b.val,lv);return h?{key,k:'hand',g:h.g}:{key,k:'skat'}}
+  if(G.ph==='drop'){const x=botDeclare(D.h[p],p,b.val,lv);return {key,k:'drop',g:x.g,ouv:x.ouv,drop:x.drop}}
+  if(p===D.d&&lv>0&&botClaims(D.S))return {k:'claim',no:G.no,kind:D.a.g===5?0:1};
+  return {key,k:'card',c:botPlay(D.S,D.a,lv,ms)}}
+let hold=false;
+function loop(){clearTimeout(timer);if(!G||!G.D||hold)return;
+  if(G.ph==='play'&&G.D.a.g===5&&G.cfg.level>0&&G.pl[G.D.act[G.D.d]].k==='bot'&&botClaims(G.D.S)){timer=setTimeout(()=>{apply(G.D.act[G.D.d],{k:'claim',no:G.no,kind:0});changed()},ff?90:set.speed*1.5);return}
+  if(G.ph==='trick'){timer=setTimeout(()=>{G.D.pt=null;G.ph=finished(G.D.S,G.D.a)?'play':'play';if(finished(G.D.S,G.D.a))finish();G.key++;changed()},ff?90:set.speed*1.5);return}
+  const a=actor();if(a>=0&&G.pl[a].k==='bot')timer=setTimeout(()=>{const x=botAct(ff?60:350);if(!apply(a,x)){ // Sicherheitsnetz
+      const S=G.D.S;if(G.ph==='play')apply(a,{key:G.key,k:'card',c:legal(S.h[actorPos()],S.t,S.g)[0]});else if(G.ph==='drop')apply(a,{key:G.key,k:'drop',g:4,drop:G.D.h[actorPos()].slice(0,2)});else apply(a,{key:G.key,k:G.ph==='bid'?'bid':'skat',v:false})}
+    changed()},ff?30:G.ph==='bid'?set.speed*.8:G.ph==='play'&&!G.D.S.n&&!G.D.S.t.length?set.speed*2.8:set.speed)}
+function totals(n,list){const t=Array.from({length:n},()=>[0,0,0]);for(const [k,p,v] of list)if(p>=0){t[p][0]+=v;t[p][v>0?1:2]++}return t}
+function view(){const D=G.D,c=G.cfg,o={tid:G.tid,n:c.n,lv:c.level,rd:c.rounds,pl:G.pl.map(p=>[p.name,p.av,p.k[0],p.off?1:0]),ph:G.ph,key:G.key,no:G.no,ls:G.list.slice(-60),tt:totals(c.n,G.list)};
+  if(!D)return o;const S=D.S,p=actorPos();
+  Object.assign(o,{dl:G.dealer,act:D.act,w:p,b:[D.b.call,D.b.hear,D.b.val,D.b.turn==='call'?0:1,D.b.stage],say:D.say,cnt:(S?S.h:D.h).map(h=>h.length),d:D.d,rdy:D.rdy,nx:D.nx??-1,ld_:lastDeal()?1:0});
+  if(S){const {cards,...a}=D.a;Object.assign(o,{a,t:D.pt?D.pt.cards:S.t,ld:D.pt?D.pt.lead:S.lead,tw:D.pt?D.pt.w:-1,lt:D.lt&&{c:D.lt.cards,l:D.lt.lead,w:D.lt.w},dt:S.dt,nt:S.n,sn:S.seen,v:S.v,pe:S.eyes-skEyes(S.sk),dp:S.dp,oh:D.a.ouv?S.h[S.d]:null})}
+  if(D.res)Object.assign(o,{res:D.res,lf:D.left||null,oc:D.o,sk:D.sk,c12:D.a?D.a.cards:null});
+  return o}
+function priv(pi){const D=G.D;if(!D)return {};const p=D.act.indexOf(pi);if(p<0)return {};const S=D.S,d=p===D.d;
+  return {h:(S?S.h:D.h)[p],sk:d&&(G.ph==='drop'||(D.a&&!D.a.hand))?D.sk:null,c12:d&&D.a&&!D.a.hand?D.a.cards:null}}
+function changed(){V={...view(),me:0,x:priv(0)};store.set('game',G);if(G.net)Net.publish();render();loop()}
+function act(x){x={key:V.key,...x};if(V.me===0&&G){if(apply(0,x))changed()}else Net.send(x)}
+
+// ---------- Live-Verbindung: Raum aller, die die Seite offen haben ----------
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),EC={name:'ECDH',namedCurve:'P-256'};
+const Net={room:null,state:'wait',kp:null,pk:null,keys:{},join:null,seq:0,busy:false,again:false,gone:0,
+  async init(){try{const r=await window.claude?.use?.('room');if(!r){this.state='none';render();return}
+      this.kp=await crypto.subtle.generateKey(EC,false,['deriveKey']);this.pk=b64(await crypto.subtle.exportKey('raw',this.kp.publicKey));
+      this.room=r;this.state='ok';r.onPeers(()=>this.peers(),()=>{this.state='none';render()});r.onConnection(c=>{this.conn=c;render()},()=>{});
+      if(G?.net)this.publish();const j=store.get('join');if(j&&!G)this.enter(j.tid,j.name);render()}catch(e){this.state='none';render()}},
+  async key(pk){return this.keys[pk]??=await crypto.subtle.deriveKey({name:'ECDH',public:await crypto.subtle.importKey('raw',ub(pk),EC,false,[])},this.kp.privateKey,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])},
+  async enc(pk,o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await this.key(pk),new TextEncoder().encode(JSON.stringify(o)));return b64(iv)+'.'+b64(c)},
+  async dec(pk,s){const [i,c]=s.split('.');return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(i)},await this.key(pk),ub(c))))},
+  tables(){return (this.room?.peers()??[]).filter(p=>!p.sameTab&&p.presence.t?.v&&typeof p.presence.t.v.tid==='string')},
+  async publish(){if(!this.room||!G?.net)return;if(this.busy){this.again=true;return}this.busy=true;
+    do{this.again=false;try{const v=view(),x={};for(let i=1;i<G.pl.length;i++){const p=G.pl[i];if(p.k==='net'&&p.pk&&!p.off)x[i]=await this.enc(p.pk,{key:v.key,...priv(i)})}
+        while(JSON.stringify(v).length+JSON.stringify(x).length>9000&&v.ls.length)v.ls=v.ls.slice(Math.ceil(v.ls.length/4));
+        if(G?.net)await this.room.presence({t:{v,x,pk:this.pk}})}catch(e){console.error(e)}}while(this.again);this.busy=false},
+  close(){this.room?.presence({t:null,j:null}).catch(()=>{})},
+  enter(tid,name){this.join={tid,name};store.set('join',this.join);this.room.presence({j:{to:tid,rid:set.rid,name:clean(set.name)||'Gast',av:set.av,pk:this.pk}});this.peers()},
+  leave(){this.join=null;V=null;store.set('join',null);this.close();render()},
+  async send(x){const t=this.host;if(!t)return;tip=null;const a=await this.enc(t.pk,x);await this.room.presence({j:{to:this.join.tid,rid:set.rid,name:clean(set.name)||'Gast',av:set.av,pk:this.pk,a}})},
+  async peers(){if(G?.net){await this.hostSide()}else if(this.join)await this.guestSide();else render()},
+  async hostSide(){let ch=false;const here=(this.room.peers()).filter(p=>!p.sameTab&&p.presence.j?.to===G.tid);
+    for(const p of here){const j=p.presence.j;if(typeof j.rid!=='string'||typeof j.pk!=='string')continue;
+      let i=G.pl.findIndex(q=>q.rid===j.rid);
+      if(i<0){if(G.ph!=='lobby')continue;i=G.pl.findIndex(q=>q.k==='open');if(i<0)continue;G.pl[i]={k:'net',rid:j.rid};ch=true}
+      const q=G.pl[i];if(q.pk!==j.pk||q.off||q.k==='bot'){Object.assign(q,{pk:j.pk,off:false,k:'net',name:clean(j.name)||'Gast',av:int(j.av,0,3)?j.av:0});ch=true}
+      if(typeof j.a==='string'&&q.la!==j.a){q.la=j.a;try{const x=await this.dec(q.pk,j.a);if(G&&apply(i,x))ch=true}catch(e){}}}
+    G?.pl.forEach(q=>{if(q.k==='net'&&!q.off&&!here.some(p=>p.presence.j.rid===q.rid)){if(G.ph==='lobby'){delete q.rid;q.k='open';q.name=''}else q.off=true;ch=true}});
+    if(ch&&G)changed()},
+  async guestSide(){const p=this.tables().find(p=>p.presence.t.v.tid===this.join.tid);
+    if(!p){if(!this.gone)this.gone=Date.now();setTimeout(()=>render(),4000);render();return}this.gone=0;
+    const t=p.presence.t;this.host=t;const s=JSON.stringify([t.v.key,t.x,t.v.pl,t.v.rdy]);if(s===this.last){return}this.last=s;
+    let me=-1,x={};for(const i in t.x)try{x=await this.dec(t.pk,t.x[i]);me=+i;break}catch(e){}
+    if(!this.join)return;if(me<0&&t.v.ph!=='lobby'){this.full=true}else this.full=false;V={...safeV(t.v),me,x};render()}};
+// Daten anderer Geräte prüfen, bevor sie angezeigt werden
+function safeV(v){v=JSON.parse(JSON.stringify(v));v.pl=(v.pl||[]).slice(0,4).map(p=>[clean(p[0]),int(p[1],0,3)?p[1]:0,String(p[2])[0],p[3]?1:0]);v.say=(v.say||[]).map(s=>clean(s));
+  const num=o=>{for(const k in o){const w=o[k];if(k==='pl'||k==='say'||k==='tid'||k==='ph')continue;if(w&&typeof w==='object')num(w);else if(typeof w==='string')o[k]=w.replace(/[^0-9-]/g,'')}};num(v);return v}
+
+// ---------- Anzeige ----------
+const card=(c,cls='',attr='',tag='div',st='')=>`<${tag} class="card ${cls}" ${attr} style="--r:${c&7};--s:${c>>3};${st}" ${tag==='div'?'role="img" ':''}aria-label="${SU[c>>3]} ${RL[c&7]}"></${tag}>`;
+const img=(a,cls='av',st='')=>`<img class="${cls}" src="${AV[a].src}" alt="${AV[a].name}" style="${st}">`;
+const sortH=(h,g)=>{const G2=g??4;const k=c=>g===5?(c>>3)*50+NRANK[c&7]:(FS[G2][c]===4?1000:[0,2,1,3][c>>3]*100)+ST[G2][c];return h.slice().sort((a,b)=>k(b)-k(a))};
+const gname=a=>a.g===5?`Null${a.ouv?' ouvert':''}${a.hand?' Hand':''}`:`${GN[a.g]}${a.ouv?' ouvert':a.hand?' Hand':''}${a.swa&&!a.ouv?', Schwarz angesagt':a.sa&&!a.ouv?', Schneider angesagt':''}`;
+const seg=(k,arr)=>`<div class="seg">${arr.map(([v,l])=>`<button class="b" id="s-${k}-${v}" data-set="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${set[k]===v}">${l}</button>`).join('')}</div>`;
+const pick=(k,cur,lab)=>`<div class="pick" role="group" aria-label="${lab}">${AV.map((a,i)=>`<button id="p-${k}-${i}" data-pick="${k}" data-v="${i}" aria-pressed="${cur===i}">${img(i,'')}${a.name}</button>`).join('')}</div>`;
+function fixOpp(){const used=[set.av];for(let i=0;i<set.n-1;i++){if(used.includes(set.opp[i])||set.opp[i]==null)set.opp[i]=[0,1,2,3].find(a=>!used.includes(a)&&!set.opp.slice(i+1,set.n-1).includes(a))??[0,1,2,3].find(a=>!used.includes(a));used.push(set.opp[i])}}
+function startHTML(){fixOpp();const solo=set.mode==='solo',old=store.get('game'),tabs=Net.tables();
+  set.more=Math.min(set.more,set.n-1);
+  return `<header><h1>Skat am Stammtisch</h1><div class="fan">${[31,23,15,7].map((c,i)=>card(c,'','','div',`transform:rotate(${i*11-16}deg)`)).join('')}</div></header>
+<div class="cols"><section><h2>Das bist du</h2><label class="f"><span>Dein Name</span><input type="text" id="name" maxlength="14" autocomplete="off" placeholder="Wie heißt du?" value="${esc(set.name)}"></label>
+<div class="f"><span>Dein Avatar</span>${pick('me',set.av,'Dein Avatar')}</div>
+<div class="f"><span>Kartenblatt</span>${seg('deck',[['fr2','Französisch'],['de','Deutsch']])}</div>
+<div class="f"><span>Tempo</span>${seg('speed',[[1500,'Gemütlich'],[900,'Normal'],[400,'Schnell']])}</div></section>
+<section>${old?.D&&old.ph!=='over'?`<button class="b p" data-a="resume" id="resume">Angefangene Partie fortsetzen (Spiel ${+old.no})</button>`:''}
+${seg('mode',[['solo','Allein gegen die App'],['net','Mit der Familie']])}
+${solo?'':`<h2>Offene Tische</h2><div class="tables">${Net.state!=='ok'?`<p class="note">${Net.state==='wait'?'Verbindung wird aufgebaut …':'Hier ist keine Live-Verbindung möglich. Allein spielen geht trotzdem.'}</p>`:tabs.length?tabs.map(p=>{const v=safeV(p.presence.t.v),fr=v.pl.filter(q=>q[2]==='o').length;return `<div class="tb">${img(v.pl[0][1],'av','width:48px')}<div><b>Tisch von ${esc(v.pl[0][0])}</b><br>${v.ph==='lobby'?fr?`${fr===1?'1 Platz':fr+' Plätze'} frei`:'voll':'Partie läuft'}</div>${v.ph==='lobby'&&fr?`<button class="b p" data-join="${esc(v.tid)}">Mitspielen</button>`:''}</div>`}).join(''):`<p class="note">${Net.conn?'Gerade ist kein Tisch offen. Eröffne einen, dann sieht ihn deine Familie sofort.':'Verbindung wird aufgebaut …'}</p>`}</div><div class="fam"><b>Euer Familiencode: ${SkatRaum.code}</b><p class="note">Alle mit diesem Code finden sich von selbst. Der Einladungslink enthält ihn schon.</p><div class="seg"><button class="b" data-a="einladen" id="einladen">Einladung teilen</button><button class="b" data-a="code" id="code">Anderen Code eingeben</button></div><p class="note" id="geteilt" role="status"></p></div><h2>Eigenen Tisch eröffnen</h2>`}
+<div class="f"><span>Spieler am Tisch</span>${seg('n',[[3,'Drei'],[4,'Vier (Geber setzt aus)']])}</div>
+${solo?'':`<div class="f"><span>Weitere Menschen</span>${seg('more',[1,2,3].filter(i=>i<set.n).map(i=>[i,String(i)]))}</div>`}
+${solo||set.more<set.n-1?`<div class="f"><span>${solo?'Stärke der Gegner':set.n-1-set.more===1?'Einen Platz übernimmt der Computer. Wie stark soll er spielen?':`${set.n-1-set.more} Plätze übernimmt der Computer. Wie stark soll er spielen?`}</span>${seg('level',LN.map((l,i)=>[i,l]))}</div>`:''}
+<div class="f"><span>Länge</span>${seg('rounds',[[1,'1 Runde'],[3,'3 Runden'],[12,`Serie, ${12*set.n} Spiele`],[0,'Ohne Ende']])}</div>
+${solo?`<div class="f"><span>Deine Gegner</span><div class="opp">${Array.from({length:set.n-1},(_,i)=>`<div class="row"><b>Gegner ${i+1}</b>${pick(i,set.opp[i],'Gegner '+(i+1))}</div>`).join('')}</div></div>`:''}
+<button class="b p" id="go" data-a="${solo?'solo':'open'}" ${!solo&&Net.state!=='ok'?'disabled':''}>${solo?'Karten geben':'Tisch eröffnen'}</button></section></div>
+${SkatRaum.installiert?'':`<p class="note" style="margin-top:26px"><b>Als App auf den Startbildschirm:</b> ${SkatRaum.ios?'In Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.':SkatRaum.installieren?'<button class="b" data-a="installieren" id="installieren">Jetzt installieren</button>':'Im Browsermenü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.'}</p>`}
+<p class="note" style="margin-top:26px">© 2026 Michael Behrmann. Nur für private, nicht kommerzielle Nutzung durch eingeladene Mitspieler. <a style="color:inherit" href="LICENSE" target="_blank" rel="noopener">Lizenz</a>. „Mit der Familie“ vermittelt der Dienst PeerJS die Verbindung, danach sind die Geräte direkt oder über dessen Weiterleitung verbunden.</p>
+<p class="note" style="margin-top:14px">Avatare: „Lorelei“ von Lisa Wischofsky über DiceBear, frei nutzbar (CC0 1.0). Deutsches Blatt: XSkat von Gunter Gerhardt, als SVG von Luciano Montanaro, <a style="color:inherit" href="https://github.com/KDE/libkdegames/tree/master/src/carddecks/svg-xskat-german" target="_blank" rel="noopener">Quelle</a>, GPL ab Version 2. Französisches Blatt: gemeinfrei, über skaat-deck, Buchstaben angepasst.</p>`}
+const nm=i=>V.me===i?'Du':esc(V.pl[i][0]);
+function lobbyHTML(){const host=!!G,open=V.pl.filter(p=>p[2]==='o').length;return `<div class="top"><div><b>Tisch von ${esc(V.pl[0][0])}</b></div><button data-a="quit">Verlassen</button></div>
+<div class="lob" style="display:grid;gap:18px;justify-items:center;margin:auto;padding:20px 0;text-align:center"><h2>${open?`Warte auf ${open===1?'einen Mitspieler':open+' Mitspieler'}`:'Alle sind da'}</h2>
+<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:18px">${V.pl.map((p,i)=>`<div class="seat" style="--ring:${RING[i]}">${p[2]==='o'?'<div class="av" style="width:104px;height:104px;background:var(--deep);border-style:dashed;display:grid;place-items:center">frei</div>':img(p[1],'av','width:104px')}<b>${p[2]==='o'?'&nbsp;':esc(p[0])}</b><span class="tag">${p[2]==='b'?'Computer, '+LN[V.lv]:p[2]==='o'?'offen':'Mensch'}</span></div>`).join('')}</div>
+${host?`<p class="note">Deine Mitspieler öffnen die App am eigenen Gerät und tippen bei deinem Tisch auf „Mitspielen“. Lass die App bei dir während der Partie offen.</p><button class="b" data-a="einladen">Einladung teilen</button><p class="note" id="geteilt" role="status"></p><button class="b p" data-a="begin">${open?'Freie Plätze mit Computern füllen und starten':'Karten geben'}</button>`:`<p class="note">${esc(V.pl[0][0])} startet die Partie.</p>`}</div>`}
+function seat(p,cls=''){const i=V.act[p],P=V.pl[i],on=V.w===p,decl=V.d===p&&V.ph!=='bid',me=cls==='me';
+  const role=['Vorhand','Mittelhand','Hinterhand'][p]+(V.dl===i?', gibt':'');
+  const tags=`<b>${me&&V.me===i?'Du':esc(P[0])}</b>${decl?'<span class="tag d">Alleinspieler</span>':''}<span class="tag">${P[3]?'nicht verbunden':role}${V.nt&&decl?`, ${V.dt} ${V.dt===1?'Stich':'Stiche'}`:''}</span>`;
+  const say=V.say?.[p]?`<span class="say">${esc(V.say[p])}</span>`:'';
+  return me?`<div class="me ${on?'on':''}" style="--ring:${RING[i]}">${img(P[1])}<div>${say}${tags}</div></div>`
+   :`<div class="seat ${on?'on':''}" style="--ring:${RING[i]}">${img(P[1])}${tags}<div class="backs" aria-label="${V.cnt[p]} Karten">${'<i></i>'.repeat(V.cnt[p])}</div>${say}</div>`}
+function gameHTML(){
+  const mp=V.act.indexOf(V.me),base=mp<0?0:mp,L=(base+1)%3,R=(base+2)%3,mine=mp>=0&&V.w===mp,h=V.x.h||[];
+  const rel=p=>(p-base+3)%3,tk=V.t?V.t.join():'',fresh=tk!==lastT;lastT=tk;
+  let mid='';if(V.a){const ann=`<div class="ann now"><span>${gsym(V.a.g)}${gname(V.a)}</span><small>${nm(V.act[V.d])} ${V.me===V.act[V.d]?'spielst':'spielt'}, gereizt bis ${V.a.bid}</small></div>`;
+    mid=`<div class="midcol">${ann}<div class="trick">${V.t.map((c,i)=>{const p=(V.ld+i)%3;return card(c,`t${rel(p)} ${fresh&&i===V.t.length-1?'new':''} ${V.tw===p?'win':''}`)}).join('')}</div></div>`}
+  else if(V.ph!=='bid'&&V.ph!=='hand')mid=`<div class="ann">${V.d===null?'Eingepasst':`${nm(V.act[V.d])} ${V.me===V.act[V.d]?'hast':'hat'} das Spiel<small>gereizt bis ${V.b[2]}</small>`}</div>`;
+  const os=openSk();if(os.length)mid=`<div class="sk"><div class="ann">Der Skat<small>gereizt bis ${V.b[2]}</small></div><div>${V.x.sk.map(c=>os.includes(c)?card(c,'',`data-take="${c}" id="t${c}"`,'button'):'<div class="gap"></div>').join('')}</div></div>`;
+  const fresh0=V.a&&V.ph==='play'&&!V.nt&&!V.t.length;if(fresh0)mid='';
+  const tick=fresh0?announce():!V.a&&(V.ph==='bid'||V.ph==='hand')?ticker():'';
+  const g=V.a?V.a.g:V.ph==='drop'||handMode?gs:null,LG=V.ph==='play'&&mine?legal(h,V.t,V.a.g):[];
+  const H=mp<0?'':sortH(h.filter(c=>!os.includes(c)),g).map(c=>{const dr=V.ph==='drop'&&mine&&!os.length,ok=LG.includes(c),dis=!(ok||dr);
+    return `<div>${card(c,`${sel.includes(c)||tip===c?'up':''} ${V.ph==='play'&&mine&&!ok?'no':''} ${V.ph==='drop'&&mine&&V.x.sk?.includes(c)&&!sel.includes(c)?'nu':''}`,`data-c="${c}" id="c${c}" ${dis?'disabled':''} ${dr?`aria-pressed="${sel.includes(c)}"`:''}`,'button')}</div>`}).join('');
+  const top=`<div class="top"><div>${V.rd?`${V.no}/${V.rd*V.n}`:`Spiel ${V.no}`}</div>${V.lt?'<button data-a="last">Letzter Stich</button>':''}<button data-a="list">Liste</button><button data-a="rules">Regeln</button><button data-a="quit">Menü</button></div>`;
+  const off=V.pl.findIndex((p,i)=>p[3]&&p[2]==='n');
+  if(V.ph==='end'||V.ph==='over')return top+(V.ph==='end'?resHTML()+(G?.net&&off>0?`<div id="dock"><button class="b" data-a="sub" data-v="${off}">Computer für ${esc(V.pl[off][0])} einsetzen</button></div>`:''):overHTML());
+  return top+`
+<div id="table">${seat(L)}<div id="mid">${mid}</div>${seat(R)}${tick}${seat(base,'me')}${V.oh&&V.d!==mp?`<div class="ouv">${sortH(V.oh,V.a.g).map(c=>card(c)).join('')}</div>`:''}</div>
+<div id="dock" aria-live="polite">${dock(mine,mp,h)}</div><div id="hand" class="${h.length>6?'zw':''}" style="--k:${Math.ceil((h.length-os.length)/2)}">${H}</div>`}
+// Ansage: groß in der Mitte, bis die erste Karte fällt; danach bleibt das Schild über dem Stich
+const gsym=g=>g<4?`<i class="gsy s${g}">${SYM[g]}</i>`:'';
+const announce=()=>`<div class="tick say1" role="status"><small>${nm(V.act[V.d])} ${V.me===V.act[V.d]?'spielst':'spielt'}</small><h2>${gsym(V.a.g)}${gname(V.a)}</h2><small>${V.a.g===5?'Kein Trumpf. Der Alleinspieler darf keinen Stich bekommen.':V.a.g===4?`Trumpf sind nur die vier ${set.deck==='de'?'Unter':'Buben'}.`:`Trumpf sind ${GN[V.a.g]} und alle ${set.deck==='de'?'Unter':'Buben'}.`} <span class="gz">Gereizt bis ${V.a.bid}.</span></small></div>`;
+// Reizuhr: läuft in der Tischmitte durch die Reizwerte
+let tickAt=0;const tickVal=()=>V.ph!=='bid'?V.b[2]:V.b[4]===3?18:V.b[3]?V.b[2]:nextBid(V.b[2])||V.b[2];
+function ticker(){const v=tickVal(),i=BIDS.indexOf(v),mv=v!==tickAt&&v>18;tickAt=v;const [call,hear,,turn,st]=V.b,p=V.w;
+  const w=V.act[p],du=w===V.me,q=V.ph!=='bid'?`${nm(V.act[V.d])} ${V.me===V.act[V.d]?'hast':'hat'} das Spiel bei ${v}`:st===3?`Alle passen. ${du?'Spielst du':'Spielt '+nm(w)} für 18?`:du?`${turn?'Hältst':'Sagst'} du ${v}?`:`${turn?'Hält':'Sagt'} ${nm(w)} ${v}?`;
+  return `<div class="tick" role="status" aria-label="Reizwert ${v}"><div class="${mv?'mv':''}">${[-3,-2,-1,0,1,2,3].map(d=>`<span class="${d<0?'old':d?'':'cur'}">${BIDS[i+d]??''}</span>`).join('')}</div><small>${q}${V.n===4?`<br>${nm(V.dl)} ${V.me===V.dl?'gibst und setzt':'gibt und setzt'} aus`:''}</small></div>`}
+const chk=(k,l,dis)=>`<label class="chk"><input type="checkbox" id="o-${k}" data-o="${k}" ${opt[k]?'checked':''} ${dis?'disabled':''}>${l}</label>`;
+function gameBtns(cards,hand){return `<div class="gs">${[0,1,2,3,4,5].map(g=>{const v=g===5?nullVal(hand,opt.ouv):minValue({g,hand,...hand?ann():{},cards}),low=v<V.b[2],cl=g<4?`<span class="s${g}" style="background:var(--card);border-radius:4px;padding:0 3px">${SYM[g]}</span> `:'';return `<button class="b" data-g="${g}" id="g${g}" aria-pressed="${gs===g}" ${g===5&&low?'disabled':''}>${cl}${GN[g]}<small>${low?(g===5?'zu niedrig':'überreizt'):(hand?'ab ':'')+v}</small></button>`}).join('')}</div>`}
+const ann=()=>({sa:!!(opt.sa||opt.swa||opt.ouv),swa:!!(opt.swa||opt.ouv),ouv:!!opt.ouv});
+function dock(mine,mp,h){
+  const off=V.pl.findIndex((p,i)=>p[3]&&p[2]==='n');
+  const over=G?.net&&off>0?`<button class="b" data-a="sub" data-v="${off}">Computer für ${esc(V.pl[off][0])} einsetzen</button>`:'';
+  const T=`<button class="b" data-a="tip">Tipp</button>`;
+  if(!mine){const w=V.w>=0?V.act[V.w]:-1;return `<p>${V.nx===V.me?'Das lässt sich noch nicht eindeutig entscheiden, bitte weiterspielen. ':''}${w<0?(V.tw>=0?`Stich für ${V.me===V.act[V.tw]?'dich':nm(V.act[V.tw])}`:''):`${nm(w)} ist am Zug`}</p>${mp<0&&G&&!G.net&&!ff?'<button class="b" data-a="ff">Spiel vorspulen</button>':''}${thr(mp)}${over}`}
+  if(V.ph==='bid'){const [call,hear,val,turn,st]=V.b;
+    if(st===3)return `<p>Alle haben gepasst. Spielst du für 18?</p><button class="b p" data-bid="true">Ja, 18</button><button class="b" data-bid="false">Einpassen</button>${T}`;
+    if(turn)return `<p>${nm(V.act[call])} reizt dich.</p><button class="b p" data-bid="true">Ja</button><button class="b" data-bid="false">Passe</button>${T}`;
+    const n=nextBid(val);return `<p>Du reizt ${nm(V.act[hear])}.</p><button class="b p" data-bid="${n}">Ja</button><button class="b" data-bid="false">Passe</button>${T}`}
+  if(V.ph==='hand'){if(!handMode)return `<p>Du spielst allein, gereizt bis <b>${V.b[2]}</b>.${tip?.t?` <b>${tip.t}</b>`:''}</p><button class="b p" data-a="skat">Skat aufnehmen</button><button class="b" data-a="hm">Hand spielen</button>${T}`;
+    const nu=gs===5;return `${gameBtns(h,true)}${nu?chk('ouv','Ouvert'):chk('sa','Schneider ansagen')+chk('swa','Schwarz ansagen')+chk('ouv','Ouvert')}<button class="b p" data-a="sayhand" ${gs===null?'disabled':''}>Ansagen</button><button class="b" data-a="hm">Zurück</button>`}
+  if(openSk().length)return `<p>${openSk().length===2?'Tippe die beiden Skatkarten an, um sie aufzunehmen.':'Tippe auch die zweite Karte an.'}</p>${openSk().length===2?'<button class="b p" data-a="both">Beide aufnehmen</button>':''}`;
+  if(V.ph==='drop')return `<p>${sel.length<2?`Lege ${sel.length?'noch eine Karte':'zwei Karten'} in den Skat und wähle dein Spiel.`:gs===null?'Wähle dein Spiel.':'Bereit.'} Gereizt bis ${V.b[2]}.</p>${gameBtns(h,false)}${gs===5||V.b[2]>23&&V.b[2]<=46?chk('ouv','Null ouvert'):''}<button class="b p" data-a="saydrop" ${sel.length<2||gs===null?'disabled':''}>Drücken und ansagen</button>${T}`;
+  return `<p>${V.nx===V.me?'Das Hinwerfen lässt sich noch nicht eindeutig entscheiden, bitte weiterspielen. ':''}${V.t.length?'Du bist dran.':'Du spielst aus.'}</p>${T}${thr(mp)}`}
+const thr=mp=>mp>=0&&V.a&&['play','trick'].includes(V.ph)&&V.cnt[mp]?`<button class="b" data-a="throw">Hinwerfen</button>`:'';
+const cn=c=>`${SU[c>>3]} ${RL[c&7]}`;
+function whyClaim(){const c=V.res.cl,i=V.act[c.by],du=i===V.me,me=c.by===V.d,W=nm(i),A=V.me===V.act[V.d]?'du':esc(V.pl[V.act[V.d]][0]);
+  const said=c.kind===0?(me?'kein Stich mehr':`${A} ${A==='du'?'bekommst':'bekommt'} noch einen Stich`):c.kind===1?'alle restlichen Stiche':'das Spiel ist schon entschieden';
+  let t=`${W} ${du?'hast':'hat'} die Karten hingeworfen: „${said}“. `;
+  if(c.ok)return t+'Das stimmt. ';
+  t+='<b>Das war falsch.</b> ';
+  if(c.kind===2)t+=`${du?'Du hattest':me?W+' hatte':'Die Gegenspieler hatten'} erst ${c.e} Augen${me?' mit Skat':''}, nötig waren ${me?(V.a.swa?'alle Stiche':V.a.sa?90:61):V.a.sa?31:60}. `;
+  else if(c.kind===0&&!me)t+=`Mit den richtigen Karten ${A==='du'?'kannst du':'kann '+A} alle restlichen Stiche vermeiden. `;
+  else if(c.ref){const f=c.ref;t+=`So geht es schief: ${f.c.map((k,j)=>`${nm(V.act[(f.l+j)%3])} ${cn(k)}`).join(', ')}. Der Stich geht an ${V.me===V.act[f.w]?'dich':nm(V.act[f.w])}. `}
+  else t+='Die Gegenseite kann das verhindern. ';
+  return t+(me?'Wer zu Unrecht hinwirft, verliert das Spiel. ':'Wer zu Unrecht hinwirft, verliert das Spiel für seine Partei, der Alleinspieler gewinnt. ')}
+function why(){const r=V.res;if(!r.cl)return whyRes();const c=r.cl;return whyClaim()+(c.ok?whyRes():`${gname(V.a)} zählt ${r.value}${c.by===V.d?', verloren zählt doppelt':''}.`)+(c.ref&&!c.ok?`<div class="cs" style="--cw:62px;justify-content:center;margin:6px 0 0">${c.ref.c.map((k,j)=>card(k,(c.ref.l+j)%3===c.ref.w?'win':'')).join('')}</div>`:'')}
+function whyRes(){const r=V.res,a=V.a;if(r.up)return 'Spiel aufgegeben.';if(a.g===5)return `${r.won?'Kein Stich.':'Der Alleinspieler hat einen Stich bekommen.'} ${gname(a)} zählt ${r.value}.`;
+  const m=[`${r.sp.mit?'Mit':'Ohne'} ${r.sp.n}`,`Spiel ${r.sp.n+1}`];let k=r.sp.n+1;const add=(c,t)=>{if(c)m.push(`${t} ${++k}`)};add(a.hand,'Hand');add(r.schn||a.sa,'Schneider');add(a.sa,'angesagt');add(r.schwarz||a.swa,'Schwarz');add(a.swa,'angesagt');add(a.ouv,'ouvert');
+  return `${m.join(', ')}, mal ${BASE[a.g]} = ${r.mult*BASE[a.g]}.${r.over?` Überreizt: gereizt waren ${a.bid}, daher zählen ${r.value}.`:''}${r.won?'':' Verloren zählt doppelt.'}`}
+function resHTML(){const r=V.res,hu=V.pl.map((p,i)=>i).filter(i=>V.pl[i][2]!=='b'),done=V.rdy.includes(V.me),wait=hu.filter(i=>!V.rdy.includes(i)&&i!==V.me);
+  const A=V.act[V.d],du=V.me===A,P=r.pass?null:V.pl[A],bar=!r.pass&&!r.up&&V.a.g!==5&&!(r.cl&&!r.cl.ok);
+  return `<section class="res">${r.pass?'<h2>Eingepasst</h2><p>Niemand wollte spielen, das Spiel zählt null Punkte.</p>':`<div class="rh ${r.won?'':'lost'}">${img(P[1],'av',`--ring:${RING[A]}`)}<h2>${nm(A)} ${du?'hast':'hat'}<br>${gname(V.a)} ${r.won?'gewonnen':'verloren'}</h2><strong>${r.pts>0?'+':'−'}${Math.abs(r.pts)}</strong></div>
+${bar?`<div class="eb"><div><b>${r.eyes}</b> Augen für ${du?'dich':esc(P[0])}</div><div>${V.me>=0&&!du&&V.act.includes(V.me)?'Ihr':'Gegenspieler'} <b>${120-r.eyes}</b></div><div class="br" role="img" aria-label="${r.eyes} zu ${120-r.eyes} Augen"><i style="width:${r.eyes/1.2}%"></i></div></div>`:''}<div class="why">${why()}</div>`}
+<div class="stw"><h3 style="font-size:18px;margin-bottom:8px">Spielstand</h3><div class="st">${V.pl.map((p,i)=>`<div class="${i===A&&!r.pass?'ch':''}">${img(p[1],'av',`--ring:${RING[i]}`)}<span>${nm(i)}</span><b>${String(V.tt[i][0]).replace('-','−')}</b></div>`).join('')}</div></div>
+<div class="bt"><button class="b p" data-a="next" ${done?'disabled':''}>${done?'Warte auf '+wait.map(nm).join(', '):V.ld_?'Zur Abrechnung':'Nächstes Spiel'}</button><button class="b" data-a="cards">Blätter ansehen</button></div></section>`}
+function overHTML(){const o=V.pl.map((_,i)=>[i,sf(i)]).sort((a,b)=>b[1].s-a[1].s);return `<section class="res ov"><h2>${finalLine()}</h2><div class="rk">${o.map(([i,f],k)=>`<div class="${k?'':'ch'}"><em>${o.findIndex(x=>x[1].s===f.s)+1}.</em>${img(V.pl[i][1],'av',`--ring:${RING[i]}`)}<span>${nm(i)}<small>${f.w} gewonnen, ${f.l} verloren</small></span><b>${String(f.s).replace('-','−')}</b></div>`).join('')}</div><div class="bt"><button class="b p" data-a="list">Abrechnung ansehen</button><button class="b" data-a="quit">Zum Menü</button></div></section>`}
+const sf=i=>{const t=V.tt[i],l=V.tt.reduce((s,x,j)=>s+(j===i?0:x[2]),0);return {p:t[0],w:t[1],l:t[2],b:(t[1]-t[2])*50,o:l*(V.n===4?30:40),s:t[0]+(t[1]-t[2])*50+l*(V.n===4?30:40)}};
+function finalLine(){const s=V.pl.map((_,i)=>sf(i).s),m=Math.max(...s),w=s.map((x,i)=>x===m?i:-1).filter(i=>i>=0);return w.length>1?`Gleichstand mit ${m} Punkten: ${w.map(nm).join(' und ')}.`:`${nm(w[0])} ${w[0]===V.me?'gewinnst':'gewinnt'} mit ${m} Punkten.`}
+function dlg(t,html){$('dlg').innerHTML=`<div class="hd"><h2>${t}</h2><button class="b" data-a="close">Schließen</button></div>${html}`;if(!$('dlg').open)$('dlg').showModal()}
+const D_={
+  list(){const S=V.pl.map((_,i)=>sf(i)),run=V.tt.map(t=>t[0]),rows=[];let no=V.no-(V.ph==='end'||V.ph==='over'?0:1);
+    for(const [k,p,v] of V.ls.slice().reverse()){rows.push(`<tr><td>${no--}</td><td>${p<0?'eingepasst':gname({g:+k[0],hand:+k[1],sa:+k[2],swa:+k[3],ouv:+k[4]})}</td>${V.pl.map((_,i)=>`<td class="${v<0?'neg':''}">${i===p?`${v>0?'+':''}${v}<br><b>${run[i]}</b>`:''}</td>`).join('')}</tr>`);if(p>=0)run[p]-=v}
+    const line=(l,f,c='')=>`<tr class="${c}"><td colspan="2">${l}</td>${S.map(f).map(x=>`<td class="${x<0?'neg':''}">${x}</td>`).join('')}</tr>`;
+    dlg('Spielliste',`<div class="scroll"><table><tr><th>Nr.</th><th>Spiel</th>${V.pl.map(p=>`<th>${esc(p[0])}</th>`).join('')}</tr>${rows.reverse().join('')||'<tr><td colspan="6">Noch kein Spiel beendet.</td></tr>'}${line('Spielpunkte',s=>s.p,'sum')}${line('Gewonnen',s=>s.w)}${line('Verloren',s=>s.l)}${line('Bonus eigene Spiele',s=>s.b)}${line('Bonus Verlustspiele der anderen',s=>s.o)}${line('Gesamt',s=>s.s,'sum')}</table></div><p>Gesamtwertung nach Seeger-Fabian: 50 Punkte je gewonnenem Spiel, minus 50 je verlorenem, dazu ${V.n===4?30:40} für jedes Verlustspiel der anderen.</p>`)},
+  last(){const l=V.lt;dlg('Letzter Stich',`<div class="cs" style="--cw:84px;gap:14px">${l.c.map((c,i)=>`<div>${card(c)}<p style="text-align:center"><b>${nm(V.act[(l.l+i)%3])}</b>${(l.l+i)%3===l.w?'<br>gewinnt':''}</p></div>`).join('')}</div>`)},
+  cards(){dlg('Alle Blätter',V.oc.map((h,p)=>`<h3>${nm(V.act[p])}${p===V.d?' (Alleinspieler)':''}</h3><div class="cs">${sortH(h,V.a?.g).map(c=>card(c)).join('')}</div>`).join('')+`<h3>${V.a&&!V.a.hand?'Gedrückt':'Im Skat'}</h3><div class="cs">${V.sk.map(c=>card(c)).join('')}</div>`)},
+  throw(){hold=true;clearTimeout(timer);const mp=V.act.indexOf(V.me),me=mp===V.d,A=esc(V.pl[V.act[V.d]][0]);
+    const o=V.a.g===5?[[0,me?'Ich bekomme keinen Stich mehr':`${A} bekommt noch einen Stich`]]:me?[[1,'Alle restlichen Stiche gehören mir'],[2,'Ich habe schon gewonnen, der Rest ist egal']]:[[1,'Alle restlichen Stiche gehören uns'],[2,`${A} hat schon verloren`]];
+    dlg('Karten hinwerfen',`<p>Was behauptest du? Die App prüft es gegen das beste Spiel der anderen Seite. <b>Ist es falsch, hast du das Spiel verloren.</b></p><div style="display:grid;gap:8px;margin-top:14px">${o.map(([k,l])=>`<button class="b" data-claim="${k}">${l}</button>`).join('')}${me&&V.cnt[mp]>=9&&V.w===mp?'<button class="b" data-a="up">Ich gebe auf, das Spiel ist verloren</button>':''}<button class="b" data-a="close">Doch weiterspielen</button></div>`)},
+  rules(){dlg('Kurzregeln',dt(`<p>Einer spielt allein gegen zwei. In Farbspielen und im Grand braucht er 61 der 120 Augen, im Null darf er keinen Stich bekommen.</p>
+<h3>Reizen</h3><p>Mittelhand reizt Vorhand, danach Hinterhand den, der übrig ist. Es beginnt bei 18. Passen alle, kann Vorhand noch für 18 spielen, sonst wird eingepasst.</p>
+<h3>Spielwert</h3><p>Grundwert mal Spitzen plus Gewinnstufen. Spitzen sind die lückenlosen Trümpfe ab Kreuz-Bube, die der Alleinspieler samt Skat hat (mit) oder nicht hat (ohne).</p><table><tr><th>Spiel</th><th>Grundwert</th></tr>${[4,3,2,1,0].map(g=>`<tr><td>${GN[g]}</td><td>${BASE[g]}</td></tr>`).join('')}<tr><td>Null, Hand, ouvert, ouvert Hand</td><td>23, 35, 46, 59</td></tr></table>
+<p>Je eine Stufe: Spiel, Hand, Schneider (Gegenseite hat höchstens 30 Augen), Schneider angesagt, Schwarz (kein Stich), Schwarz angesagt, ouvert. Ansagen geht nur im Handspiel.</p>
+<h3>Trumpf und Rang</h3><p>Buben sind immer Trumpf: Kreuz, Pik, Herz, Karo. Danach Ass, 10, König, Dame, 9, 8, 7. Im Null gilt Ass, König, Dame, Bube, 10, 9, 8, 7 ohne Trumpf.</p>
+<h3>Augen</h3><p>Ass 11, Zehn 10, König 4, Dame 3, Bube 2. Der Skat zählt für den Alleinspieler.</p>
+<h3>Verloren und überreizt</h3><p>Verlorene Spiele zählen doppelt minus. Liegt der Spielwert unter dem Reizwert, zählt das nächste passende Vielfache des Grundwerts als verloren.</p>
+<h3>Hinwerfen</h3><p>Steht das Ergebnis fest, kannst du die Karten hinwerfen und sagen, was du behauptest. Stimmt es, wird sofort abgerechnet. Stimmt es nicht, verliert der Werfende das Spiel, und die App zeigt, warum. Wirft ein Gegenspieler falsch hin, haftet sein Partner mit.</p>
+<h3>Bedienen</h3><p>Die ausgespielte Farbe muss bedient werden. Karten, die nicht erlaubt sind, sperrt die App.</p>
+<p><a href="https://dskv.de/app/uploads/sites/18/2020/08/ISKO.pdf" target="_blank" rel="noopener">Internationale Skatordnung (PDF des Deutschen Skatverbands)</a></p>`))}};
+function render(){
+  if(set.mode==='net'||G?.net||Net.join)SkatRaum.start();
+  if(V&&V.key+V.ph!==lastKey){lastKey=V.key+V.ph;sel=[];gs=null;opt={};handMode=false;tip=null;taken=[];if(V.ph==='end'||V.ph==='bid'&&V.act?.includes(V.me))ff=false}
+  setDeck();document.body.classList.toggle('de',set.deck==='de');const foc=document.activeElement?.id,inG=!!(V||Net.join);$('start').hidden=inG;$('game').hidden=!inG;
+  if(!inG){const n=$('name'),pos=foc==='name'?n.selectionStart:null;$('start').innerHTML=startHTML();if(foc)$(foc)?.focus();if(pos!==null)$('name').setSelectionRange(pos,pos);return}
+  if(!G&&Net.join&&(!V||(V.me<0&&V.ph!=='lobby')||(Net.gone&&Date.now()-Net.gone>3500))){$('game').innerHTML=`<div style="margin:auto;text-align:center;display:grid;gap:14px;justify-items:center"><h2>${Net.full?'Diese Partie läuft schon':V?'Verbindung zum Gastgeber unterbrochen':'Tisch wird gesucht …'}</h2><p class="note">${Net.full?'Ein freier Platz ist nicht mehr da.':'Es geht weiter, sobald der Gastgeber die Seite wieder offen hat.'}</p><button class="b" data-a="quit">Zum Menü</button></div>`;return}
+  $('game').classList.toggle('drop',V.ph==='drop'&&!openSk().length||handMode);$('game').innerHTML=V.ph==='lobby'?lobbyHTML():gameHTML();if(foc)$(foc)?.focus()}
+function makeTip(){const mp=V.act.indexOf(V.me),h=V.x.h;
+  if(V.ph==='bid'){const l=botLimit(h,mp,2);tip={t:l.lim?`Tipp: bis ${l.lim} reizen (${GN[l.g]}).`:'Tipp: passen.'};$('dock').querySelector('p').insertAdjacentHTML('beforeend',` <b>${tip.t}</b>`);return}
+  if(V.ph==='hand'){const x=botHand(h,mp,V.b[2],2);tip={t:x?`Tipp: ${GN[x.g]} Hand ist stark genug.`:'Tipp: Skat aufnehmen.'}}
+  else if(V.ph==='drop'){const x=botDeclare(h,mp,V.b[2],2);sel=x.drop;gs=x.g;opt={ouv:x.ouv}}
+  else{const sk=V.x.sk?maskOf(V.x.sk):0,S={g:V.a.g,d:V.d,h:V.cnt.map((n,p)=>p===mp?h:p===V.d&&V.oh?V.oh:Array(n).fill(0)),t:V.t.slice(),lead:V.ld,seen:V.sn,sk,eyes:V.pe+skEyes(sk),dt:V.dt,n:V.nt,v:V.v.slice(),dp:V.dp};
+    tip=botPlay(S,{...V.a,cards:V.x.c12},2,500)}
+  render()}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||t.disabled)return;const d=t.dataset;
+  if(d.set){set[d.set]=JSON.parse(d.v);if(d.set==='n'||d.set==='mode')set.more=set.n-1;saveSet();render();return}
+  if(d.pick){const v=+d.v;if(d.pick==='me'){const i=set.opp.indexOf(v);if(i>=0)set.opp[i]=set.av;set.av=v}else{const k=+d.pick,i=set.opp.slice(0,set.n-1).indexOf(v),o=set.opp[k];if(v===set.av)set.av=o;else if(i>=0)set.opp[i]=o;set.opp[k]=v}saveSet();render();return}
+  if(d.join){Net.last=null;Net.full=false;Net.enter(d.join);render();return}
+  if(d.bid){act({k:'bid',v:JSON.parse(d.bid)});return}
+  if(d.g){gs=+d.g;if(V.ph==='drop'&&gs!==5)opt.ouv=false;if(V.ph==='drop'&&gs===5&&V.b[2]>23)opt.ouv=true;render();return}
+  if(d.c){const c=+d.c;if(V.ph==='drop'){sel=sel.includes(c)?sel.filter(x=>x!==c):[...sel.slice(-1),c];render()}else act({k:'card',c});return}
+  if(d.take){taken.push(+d.take);render();return}
+  if(d.claim){$('dlg').close();act({k:'claim',no:V.no,kind:+d.claim});return}
+  const a=d.a;if(!a)return;
+  if(a==='einladen'){const u=SkatRaum.link(),ok=t=>{const e=$('geteilt');if(e)e.textContent=t};
+    if(navigator.share)navigator.share({title:'Skat am Stammtisch',text:'Spiel mit uns Skat:',url:u}).catch(()=>{});
+    else navigator.clipboard?.writeText(u).then(()=>ok('Link kopiert: '+u),()=>ok(u))??ok(u);return}
+  if(a==='code'){dlg('Familiencode eingeben','<p>Den Code siehst du bei den anderen unter „Mit der Familie“.</p><input type="text" id="neucode" maxlength="12" autocapitalize="characters" autocomplete="off" aria-label="Familiencode" style="background:#fff;color:#2b0a08;border-color:#2b0a08;margin:10px 0"><button class="b" data-a="codeok" id="codeok">Übernehmen</button><p id="codeinfo" role="status"></p>');$('neucode').focus();return}
+  if(a==='codeok'){if(!SkatRaum.wechsel($('neucode').value))$('codeinfo').textContent='Der Code hat mindestens sechs Zeichen.';return}
+  if(a==='installieren'){SkatRaum.installieren();return}
+  if(a==='close')$('dlg').close();else if(D_[a])D_[a]();
+  else if(a==='solo'||a==='open'){newGame(a==='open');changed()}
+  else if(a==='resume'){G=oldNames(store.get('game'));changed()}
+  else if(a==='begin'){const used=G.pl.map(p=>p.k==='open'?-1:p.av);G.pl.forEach((p,i)=>{if(p.k==='open'){const f=[0,1,2,3].find(x=>!used.includes(x))??i;used.push(f);G.pl[i]=bot(i,f)}});newDeal();changed()}
+  else if(a==='quit'){clearTimeout(timer);if(G){const net=G.net,ov=G.ph==='over'||G.ph==='lobby';G=null;V=null;if(ov)store.set('game',null);if(net)Net.close();render()}else Net.leave()}
+  else if(a==='sub'){const p=G.pl[+d.v];p.k='bot';p.off=false;changed()}
+  else if(a==='both'){taken=V.x.sk.slice();render()}
+  else if(a==='ff'){ff=true;render();loop()}
+  else if(a==='next')act({k:'next'});else if(a==='skat')act({k:'skat'});
+  else if(a==='hm'){handMode=!handMode;gs=null;opt={};render()}
+  else if(a==='sayhand')act({k:'hand',g:gs,...ann()});
+  else if(a==='saydrop')act({k:'drop',g:gs,ouv:gs===5&&!!opt.ouv,drop:sel});
+  else if(a==='up'){$('dlg').close();act({k:'up'})}
+  else if(a==='tip'){t.textContent='…';t.disabled=true;setTimeout(makeTip,20)}});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.o){opt[t.dataset.o]=t.checked;if(t.checked&&V.ph==='hand'&&gs!==5){if(t.dataset.o==='ouv')opt.sa=opt.swa=true;if(t.dataset.o==='swa')opt.sa=true}if(!t.checked&&t.dataset.o==='sa')opt.swa=opt.ouv=false;if(!t.checked&&t.dataset.o==='swa')opt.ouv=false;render()}});
+$('dlg').addEventListener('close',()=>{if(hold){hold=false;loop()}});
+document.addEventListener('input',e=>{if(e.target.id==='name'){set.name=e.target.value;saveSet()}});
+document.addEventListener('skat-neu',()=>{if(!V)render()});
+// Angefangene Partie nach Neuladen fortsetzen
+saveSet();const hot=window.claude?.hot;hot?.snapshot?.(()=>({run:!!G}));
+const boot=d=>{const g=oldNames(store.get('game'));if(g&&g.ph!=='over'&&(d?.run||g.net&&g.ph!=='lobby')){G=g;changed()}else render();Net.init()};
+if(hot?.ready)hot.ready(boot);else boot(hot?.data);
+window.SKAT={get G(){return G},get V(){return V},Net};
+}

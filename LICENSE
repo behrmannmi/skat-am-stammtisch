@@ -1,0 +1,71 @@
+Copyright (c) 2026 Michael Behrmann. Alle Rechte vorbehalten.
+All rights reserved.
+
+# Lizenzvereinbarung / License Agreement
+
+**Proprietary Source Code – Private Family Use Only**
+
+### Deutsch
+
+Dieser Quellcode wird grundsätzlich ausschließlich zur Ansicht bereitgestellt.
+Ohne vorherige schriftliche Freigabe des Rechteinhabers ist es nicht gestattet, den Code oder die App ganz oder teilweise zu nutzen, auszuführen, zu vervielfältigen, zu verändern, zu veröffentlichen oder an Dritte weiterzugeben.
+
+**Ausnahme für eingeladene Mitspieler**
+Personen, die der Rechteinhaber selbst eingeladen hat, insbesondere durch Zusenden des Einladungslinks oder des Familiencodes, erhalten ein einfaches, nicht ausschließliches, nicht übertragbares und jederzeit widerrufbares Nutzungsrecht.
+Dieses Nutzungsrecht umfasst ausschließlich:
+1. Das Öffnen und Spielen der vom Rechteinhaber bereitgestellten App im privaten Kreis.
+2. Das Ablegen der App auf dem Startbildschirm eigener Geräte samt der dafür nötigen technischen Zwischenspeicherung.
+
+Nicht gestattet sind ohne gesonderte schriftliche Freigabe insbesondere:
+- Jede kommerzielle oder gewerbliche Nutzung, auch mittelbar, etwa durch Verkauf, Vermietung, Werbung, Eintritts- oder Startgelder.
+- Die Nutzung für Glücksspiel oder Spiele um Geld.
+- Die Veröffentlichung, Verbreitung oder das Bereitstellen des Codes oder der App an anderer Stelle.
+- Die Verbreitung veränderter Versionen.
+- Die Weiterlizenzierung des Codes.
+- Die Verwendung des Codes in anderen Softwareprojekten.
+
+Freigaben erteilt der Rechteinhaber einzeln und schriftlich. Sie gelten nur für die ausdrücklich genannte Person und den genannten Zweck.
+
+Unberührt bleiben die Rechte, die GitHub seinen Nutzern nach den GitHub-Nutzungsbedingungen für öffentliche Repositories einräumt, insbesondere das Ansehen und Forken auf GitHub, sowie gesetzlich zwingend erlaubte Nutzungen.
+
+Sämtliche Urheber- und sonstigen Schutzrechte verbleiben bei den jeweiligen Rechteinhabern.
+
+Code und App werden ohne jede Gewähr und, soweit gesetzlich zulässig, unter Ausschluss der Haftung bereitgestellt.
+
+### English
+
+This source code is generally provided for viewing purposes only.
+
+No permission is granted to use, run, copy, modify, publish or distribute the code or the app, in whole or in part, without prior written consent of the copyright holder.
+
+**Exception for Invited Players**
+
+Individuals invited by the copyright holder, in particular by being sent the invitation link or family code, are granted a non-exclusive, non-transferable, revocable permission solely to:
+
+1. Open and play the app provided by the copyright holder in a private setting.
+2. Add the app to the home screen of their own devices, including the technical caching this requires.
+
+The following remain prohibited without separate written consent:
+
+- Any commercial use, direct or indirect, including sale, rental, advertising or entry fees.
+- Use for gambling or games played for money.
+- Publication, distribution or hosting of the code or the app elsewhere.
+- Distribution of modified versions.
+- Sublicensing.
+- Integration into other software projects.
+
+Rights granted under GitHub's Terms of Service for public repositories, including viewing and forking on GitHub, and mandatory statutory rights remain unaffected.
+
+All intellectual property rights remain with their respective owners.
+
+The software is provided "AS IS", without warranty of any kind. Liability is excluded to the extent permitted by applicable law.
+
+---
+
+Hinweis zu fremden Bestandteilen: Dieser Vorbehalt gilt nur für den eigenen
+Programmcode. Fremde Bestandteile (Kartenbilder, Avatare, Schrift, PeerJS)
+stehen unverändert unter ihren eigenen Lizenzen, siehe DRITTE.md. Deren Rechte
+werden durch diese Vereinbarung nicht eingeschränkt.
+
+Third-party components are excluded from this agreement and remain under their
+own licenses, see DRITTE.md. Nothing here restricts the rights they grant.
