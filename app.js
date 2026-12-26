@@ -213,13 +213,13 @@ function gameHTML(){
   const tick=fresh0?announce():!V.a&&(V.ph==='bid'||V.ph==='hand')?ticker():'';
   const g=V.a?V.a.g:V.ph==='drop'||handMode?gs:null,LG=V.ph==='play'&&mine?legal(h,V.t,V.a.g):[];
   const H=mp<0?'':sortH(h.filter(c=>!os.includes(c)),g).map(c=>{const dr=V.ph==='drop'&&mine&&!os.length,ok=LG.includes(c),dis=!(ok||dr);
-    return `<div>${card(c,`${sel.includes(c)||tip===c?'up':''} ${V.ph==='play'&&mine&&!ok?'no':''} ${V.ph==='drop'&&mine&&V.x.sk?.includes(c)&&!sel.includes(c)?'nu':''}`,`data-c="${c}" id="c${c}" ${dis?'disabled':''} ${dr?`aria-pressed="${sel.includes(c)}"`:''}`,'button')}</div>`}).join('');
+    return `<div>${card(c,`${sel.includes(c)?'up':''} ${set.hilf&&rat?.k===ratKey()&&rat.c===c?'gutk':''} ${V.ph==='play'&&mine&&!ok?'no':''} ${V.ph==='drop'&&mine&&V.x.sk?.includes(c)&&!sel.includes(c)?'nu':''}`,`data-c="${c}" id="c${c}" ${dis?'disabled':''} ${dr?`aria-pressed="${sel.includes(c)}"`:''}`,'button')}</div>`}).join('');
   const top=`<div class="top"><div>${V.rd?`${V.no}/${V.rd*V.n}`:`Spiel ${V.no}`}</div>${V.lt?'<button data-a="last">Letzter Stich</button>':''}<button data-a="list">Liste</button><button data-a="rules">Regeln</button><button data-a="quit">Menü</button></div>`;
   const off=V.pl.findIndex((p,i)=>p[3]&&p[2]==='n');
   if(V.ph==='end'||V.ph==='over')return top+(V.ph==='end'?resHTML()+(G?.net&&off>0?`<div id="dock"><button class="b" data-a="sub" data-v="${off}">Computer für ${esc(V.pl[off][0])} einsetzen</button></div>`:''):overHTML());
   return top+`
-<div id="table">${seat(L)}<div id="mid">${mid}</div>${seat(R)}${tick}${seat(base,'me')}${V.oh&&V.d!==mp?`<div class="ouv">${sortH(V.oh,V.a.g).map(c=>card(c)).join('')}</div>`:''}</div>
-<div id="dock" aria-live="polite">${dock(mine,mp,h)}</div><div id="hand" class="${h.length>6?'zw':''}" style="--k:${Math.ceil((h.length-os.length)/2)}">${H}</div>`}
+<div id="table">${seat(L)}<div id="mid">${mid}</div>${seat(R)}${tick}${seat(base,'me')}${mp>=0?`<button class="hk" data-a="hilfe" id="hilfe" aria-pressed="${!!set.hilf}">Hilfe</button>`:''}${V.oh&&V.d!==mp?`<div class="ouv">${sortH(V.oh,V.a.g).map(c=>card(c)).join('')}</div>`:''}</div>
+<div id="dock" aria-live="polite">${hilfZeile()}${dock(mine,mp,h)}</div><div id="hand" class="${h.length>6?'zw':''}" style="--k:${Math.ceil((h.length-os.length)/2)}">${H}</div>`}
 // Ansage: groß in der Mitte, bis die erste Karte fällt; danach bleibt das Schild über dem Stich
 const gsym=g=>g<4?`<i class="gsy s${g}">${SYM[g]}</i>`:'';
 const announce=()=>`<div class="tick say1" role="status"><small>${nm(V.act[V.d])} ${V.me===V.act[V.d]?'spielst':'spielt'}</small><h2>${gsym(V.a.g)}${gname(V.a)}</h2><small>${V.a.g===5?'Kein Trumpf. Der Alleinspieler darf keinen Stich bekommen.':V.a.g===4?`Trumpf sind nur die vier ${dkDe?'Unter':'Buben'}.`:`Trumpf sind ${GN[V.a.g]} und alle ${dkDe?'Unter':'Buben'}.`} <span class="gz">Gereizt bis ${V.a.bid}.</span></small></div>`;
@@ -234,7 +234,7 @@ const ann=()=>({sa:!!(opt.sa||opt.swa||opt.ouv),swa:!!(opt.swa||opt.ouv),ouv:!!o
 function dock(mine,mp,h){
   const off=V.pl.findIndex((p,i)=>p[3]&&p[2]==='n');
   const over=G?.net&&off>0?`<button class="b" data-a="sub" data-v="${off}">Computer für ${esc(V.pl[off][0])} einsetzen</button>`:'';
-  const T=`<button class="b" data-a="tip">Tipp</button>`;
+  const T='',R=set.hilf&&rat?.k===ratKey()?rat:null;
   if(!mine){const w=V.w>=0?V.act[V.w]:-1;return `<p>${V.nx===V.me?'Das lässt sich noch nicht eindeutig entscheiden, bitte weiterspielen. ':''}${w<0?(V.tw>=0?`Stich für ${V.me===V.act[V.tw]?'dich':nm(V.act[V.tw])}`:''):`${nm(w)} ist am Zug`}</p>${mp<0&&G&&!G.net&&!ff?'<button class="b" data-a="ff">Spiel vorspulen</button>':''}${thr(mp)}${over}`}
   if(V.ph==='bid'){const [call,hear,val,turn,st]=V.b;
     if(st===3)return `<p>Alle haben gepasst. Spielst du für 18?</p><button class="b p" data-bid="true">Ja, 18</button><button class="b" data-bid="false">Einpassen</button>${T}`;
@@ -243,7 +243,7 @@ function dock(mine,mp,h){
   if(V.ph==='hand'){if(!handMode)return `<p>Du spielst allein, gereizt bis <b>${V.b[2]}</b>.${tip?.t?` <b>${tip.t}</b>`:''}</p><button class="b p" data-a="skat">Skat aufnehmen</button><button class="b" data-a="hm">Hand spielen</button>${T}`;
     const nu=gs===5;return `${gameBtns(h,true)}${nu?chk('ouv','Ouvert'):chk('sa','Schneider ansagen')+chk('swa','Schwarz ansagen')+chk('ouv','Ouvert')}<button class="b p" data-a="sayhand" ${gs===null?'disabled':''}>Ansagen</button><button class="b" data-a="hm">Zurück</button>`}
   if(openSk().length)return `<p>${openSk().length===2?'Tippe die beiden Skatkarten an, um sie aufzunehmen.':'Tippe auch die zweite Karte an.'}</p>${openSk().length===2?'<button class="b p" data-a="both">Beide aufnehmen</button>':''}`;
-  if(V.ph==='drop')return `<p>${sel.length<2?`Lege ${sel.length?'noch eine Karte':'zwei Karten'} in den Skat und wähle dein Spiel.`:gs===null?'Wähle dein Spiel.':'Bereit.'} Gereizt bis ${V.b[2]}.</p>${gameBtns(h,false)}${gs===5||V.b[2]>23&&V.b[2]<=46?chk('ouv','Null ouvert'):''}<button class="b p" data-a="saydrop" ${sel.length<2||gs===null?'disabled':''}>Drücken und ansagen</button>${T}`;
+  if(V.ph==='drop')return `<p>${sel.length<2?`Lege ${sel.length?'noch eine Karte':'zwei Karten'} in den Skat und wähle dein Spiel.`:gs===null?'Wähle dein Spiel.':'Bereit.'} Gereizt bis ${V.b[2]}.</p>${gameBtns(h,false)}${gs===5||V.b[2]>23&&V.b[2]<=46?chk('ouv','Null ouvert'):''}<button class="b p" data-a="saydrop" ${sel.length<2||gs===null?'disabled':''}>Drücken und ansagen</button>${R?.drop?'<button class="b" data-a="uebern">Vorschlag übernehmen</button>':''}`;
   return `<p>${V.nx===V.me?'Das Hinwerfen lässt sich noch nicht eindeutig entscheiden, bitte weiterspielen. ':''}${V.t.length?'Du bist dran.':'Du spielst aus.'}</p>${T}${thr(mp)}`}
 const thr=mp=>mp>=0&&V.a&&['play','trick'].includes(V.ph)&&V.cnt[mp]?`<button class="b" data-a="throw">Hinwerfen</button>`:'';
 const cn=c=>`${SU[c>>3]} ${RL[c&7]}`;
@@ -297,14 +297,65 @@ function render(){
   setDeck();document.body.classList.toggle('de',dkDe);const foc=document.activeElement?.id,inG=!!(V||Net.join);$('start').hidden=inG;$('game').hidden=!inG;
   if(!inG){const n=$('name'),pos=foc==='name'?n.selectionStart:null;$('start').innerHTML=startHTML();if(foc)$(foc)?.focus();if(pos!==null)$('name').setSelectionRange(pos,pos);return}
   if(!G&&Net.join&&(!V||(V.me<0&&V.ph!=='lobby')||(Net.gone&&Date.now()-Net.gone>3500))){$('game').innerHTML=`<div style="margin:auto;text-align:center;display:grid;gap:14px;justify-items:center"><h2>${Net.full?'Diese Partie läuft schon':V?'Verbindung zum Gastgeber unterbrochen':'Tisch wird gesucht …'}</h2><p class="note">${Net.full?'Ein freier Platz ist nicht mehr da.':'Es geht weiter, sobald der Gastgeber die Seite wieder offen hat.'}</p><button class="b" data-a="quit">Zum Menü</button></div>`;return}
-  $('game').classList.toggle('drop',V.ph==='drop'&&!openSk().length||handMode);$('game').innerHTML=V.ph==='lobby'?lobbyHTML():gameHTML();if(foc)$(foc)?.focus()}
-function makeTip(){const mp=V.act.indexOf(V.me),h=V.x.h;
-  if(V.ph==='bid'){const l=botLimit(h,mp,2);tip={t:l.lim?`Tipp: bis ${l.lim} reizen (${GN[l.g]}).`:'Tipp: passen.'};$('dock').querySelector('p').insertAdjacentHTML('beforeend',` <b>${tip.t}</b>`);return}
-  if(V.ph==='hand'){const x=botHand(h,mp,V.b[2],2);tip={t:x?`Tipp: ${GN[x.g]} Hand ist stark genug.`:'Tipp: Skat aufnehmen.'}}
-  else if(V.ph==='drop'){const x=botDeclare(h,mp,V.b[2],2);sel=x.drop;gs=x.g;opt={ouv:x.ouv}}
-  else{const sk=V.x.sk?maskOf(V.x.sk):0,S={g:V.a.g,d:V.d,h:V.cnt.map((n,p)=>p===mp?h:p===V.d&&V.oh?V.oh:Array(n).fill(0)),t:V.t.slice(),lead:V.ld,seen:V.sn,sk,eyes:V.pe+skEyes(sk),dt:V.dt,n:V.nt,v:V.v.slice(),dp:V.dp};
-    tip=botPlay(S,{...V.a,cards:V.x.c12},2,500)}
-  render()}
+  $('game').classList.toggle('drop',V.ph==='drop'&&!openSk().length||handMode);$('game').innerHTML=V.ph==='lobby'?lobbyHTML():gameHTML();if(V.act)hilfe();if(foc)$(foc)?.focus()}
+// ---------- Hilfe: jeder schaltet sie für sich ein. Sie nutzt nur, was der Spieler selbst wissen darf ----------
+let rat=null,reizRat=null;
+const ratKey=()=>V?`${V.tid}.${V.no}.${V.key}.${V.ph}.${V.act?openSk().length:0}`:'';
+const spText=(cards,g)=>{const p=spitzen(cards,g);return `${p.mit?'mit':'ohne'} ${p.n}, Spiel ${p.n+1}, mal ${BASE[g]}`};
+const wissen=()=>{const mp=V.act.indexOf(V.me),h=V.x.h||[],sk=V.x.sk?maskOf(V.x.sk):0;return {mp,h,sk,
+  S:{g:V.a.g,d:V.d,h:V.cnt.map((n,p)=>p===mp?h:p===V.d&&V.oh?V.oh:Array(n).fill(0)),t:V.t.slice(),lead:V.ld,seen:V.sn,sk,eyes:V.pe+skEyes(sk),dt:V.dt,n:V.nt,v:V.v.slice(),dp:V.dp}}};
+// Begründung in Worten, nur aus überprüfbaren Tatsachen
+function grund(S,p,c){const g=S.g,F=FS[g],h=S.h[p],me=p===S.d,un=~(S.seen|maskOf(h)|S.sk),t=S.t,hoeher=maskCards(HI[g][c]&un).sort((x,y)=>ST[g][y]-ST[g][x]),chef=!hoeher.length,tr=F[c]===4&&g!==5,name=q=>V.pl[V.act[q]][0],fn=f=>f===4?'Trumpf':SU[f];
+  if(legal(h,t,g).length===1)return h.length===1?'Das ist deine letzte Karte.':'Du hast keine andere erlaubte Karte.';
+  const rest=h.filter(x=>x!==c&&F[x]===F[c]).length,out=pop(SM[g][4]&un);
+  const klein=!legal(h,t,g).some(x=>F[x]===F[c]&&ST[g][x]<ST[g][c]),egal='Das bringt nach meiner Rechnung im Schnitt am meisten.';
+  if(g===5){
+    if(!t.length)return !klein?egal:me?'Klein ausspielen, dann müssen die anderen am ehesten darüber.':`Klein anspielen, damit ${name(S.d)} möglichst darüber muss.`;
+    const w=t[winIdx(t,5)],wp=(S.lead+winIdx(t,5))%3;
+    if(me)return beats(5,c,w)?'Darunter bleiben geht hier nicht.':F[c]===F[t[0]]?`Du bleibst unter ${cn(w)} und wirst dabei eine hohe Karte los.`:`Du musst nicht bedienen: gute Gelegenheit, eine gefährliche Karte abzuwerfen.`;
+    if(wp===S.d)return beats(5,c,w)?'Du kannst hier nicht drunter bleiben.':`${name(S.d)} liegt gerade vorn. Bleib darunter, dann könnte der Stich dort bleiben.`;
+    return F[c]!==F[t[0]]?'Wirf ab, damit du diese Farbe später nicht mehr bedienen musst.':(S.d-S.lead+3)%3>=t.length?!klein?egal:`${name(S.d)} kommt noch dran. Je kleiner du bleibst, desto eher muss er drüber.`:'Dieser Stich ist für den Alleinspieler ungefährlich, werde etwas Hohes los.'}
+  if(!t.length){
+    if(tr)return chef?`Trumpf ziehen: Die Karte kann niemand schlagen, und ${out===1?'ein Trumpf ist':out+' Trümpfe sind'} noch draußen.`:'Trumpf spielen, damit die anderen ihre hohen Trümpfe hergeben müssen.';
+    if(chef)return `In ${fn(F[c])} ist das jetzt die höchste Karte.${out?' Nur ein Trumpf könnte sie noch schlagen.':' Der Stich ist dir sicher, es ist kein Trumpf mehr draußen.'}`;
+    if(!me&&(p+1)%3===S.d&&rest>=1)return `${name(S.d)} kommt direkt nach dir. Faustregel: kurzer Weg, lange Farbe.`;
+    if(!me&&(p+2)%3===S.d&&rest<=1)return `${name(S.d)} kommt zuletzt dran. Faustregel: langer Weg, kurze Farbe.`;
+    return eye(c)<=4?`Kostet wenig Augen. Höher ${hoeher.length===1?'ist':'sind'} in ${fn(F[c])} noch: ${hoeher.slice(0,3).map(cn).join(', ')}.`:egal}
+  const wi=winIdx(t,g),w=t[wi],wp=(S.lead+wi)%3,letzt=t.length===2,schlaegt=beats(g,c,w),ts=t.reduce((x,k)=>x+eye(k),0),freund=!me&&wp!==S.d;
+  if(schlaegt){const e=ts+eye(c),st=tr&&F[t[0]]!==4?'Stechen: ':'';
+    if(letzt)return `${st}Du holst den Stich sicher, ${e} Augen.`;
+    const nach=hoeher.length;return `${st}Du liegst damit vorn. ${nach?`Darüber geht nur noch ${hoeher.slice(0,3).map(cn).join(', ')}${nach>3?' und mehr':''}${tr?'':out?' oder ein Trumpf':''}.`:tr||!out?'Schlagen kann das niemand mehr.':'Schlagen kann das nur noch ein Trumpf.'}`}
+  if(freund){const fertig=letzt||(S.d-S.lead+3)%3<t.length;
+    return eye(c)>=3?`${name(wp)} spielt mit dir und liegt vorn${fertig?', der Stich ist euch sicher':''}. Schmieren: Gib Augen dazu.`:`${name(wp)} spielt mit dir und liegt vorn. ${fertig?'Der Stich gehört euch auch so, behalte deine starken Karten.':`Aber ${name(S.d)} kann noch drüber, gib deshalb nicht zu viel.`}`}
+  const blank=F[c]!==F[t[0]]&&!rest&&!tr&&h.some(x=>F[x]===4);
+  return `${cn(w)} liegt vorn und gehört ${name(wp)}. ${eye(c)<=4?'Gib so wenig Augen wie möglich':'Etwas Billigeres lohnt sich hier nach meiner Rechnung nicht'}${blank?`, und danach kannst du ${fn(F[c])} stechen`:''}.`}
+function berate(){const mp=V.act?.indexOf(V.me)??-1;if(mp<0||!V.x.h)return null;const h=V.x.h,k=ratKey(),mine=V.w===mp;
+  if(V.ph==='bid'){const id=V.tid+'.'+V.no;if(reizRat?.id!==id)reizRat={id,...botLimit(h,mp,2)};const {lim,g}=reizRat,[,,val,turn,st]=V.b,
+      was=lim?g===5?`${lim===46?'Null ouvert':'Null'} zählt ${lim}`:`${GN[g]} zählt ${lim} (${spText(h,g)})`:'',n=st===3?18:turn?val:nextBid(val);
+    if(!mine)return {k,t:lim?`Dein Blatt reicht bis ${lim}. ${was}.`:'Dein Blatt ist zu schwach für ein eigenes Spiel.'};
+    return {k,t:lim>=n?`<b>Ja sagen.</b> Du kannst bis ${lim} gehen. ${was}.`:`<b>Passen.</b> ${lim?`Dein Blatt reicht nur bis ${lim}. ${was}.`:'Dein Blatt ist zu schwach für ein eigenes Spiel.'}`}}
+  if(V.ph==='hand'&&mine){const x=botHand(h,mp,V.b[2],2);return {k,t:x?`<b>${GN[x.g]} Hand</b> ist stark genug, auch ohne den Skat. Hand zählt eine Stufe mehr.`:'<b>Skat aufnehmen.</b> Für ein Handspiel ist das Blatt nicht sicher genug.'}}
+  if(V.ph==='drop'&&mine){if(openSk().length)return null;const x=botDeclare(h,mp,V.b[2],2),w=x.g===5?nullVal(false,x.ouv):minValue({g:x.g,cards:h});
+    return {k,drop:x.drop,g:x.g,ouv:x.ouv,t:`<b>${GN[x.g]}${x.ouv?' ouvert':''} spielen</b> und ${x.drop.map(cn).join(' und ')} drücken. ${x.g===5?`Zählt ${w}.`:`Zählt ${w} (${spText(h,x.g)}).`}${w<V.b[2]?` Achtung, überreizt: Du brauchst ${V.b[2]}, also mindestens eine Stufe mehr, zum Beispiel Schneider.`:''}`}}
+  if(V.ph==='play'&&mine){const {S}=wissen(),c=botPlay(S,{...V.a,cards:V.x.c12},2,350);return {k,c,t:`<b>${cn(c)} spielen.</b> ${grund(S,mp,c)}`}}
+  if((V.ph==='play'||V.ph==='trick')&&V.a)return {k,t:standText()};
+  return null}
+function stand(){const {mp,h,sk}=wissen(),g=V.a.g,un=~(V.sn|maskOf(h)|sk)>>>0,lauf=V.ph==='trick'?0:V.t.reduce((s,c)=>s+eye(c),0),weg=maskCards(V.sn).reduce((s,c)=>s+eye(c),0)-lauf,al=V.pe+(sk?skEyes(sk):0);
+  return {mp,h,sk,g,un,al,geg:weg-V.pe,out:g===5?0:pop(SM[g][4]&un),kennt:!!sk}}
+function standText(){const s=stand();if(s.g===5)return s.mp===V.d?'Null: Du darfst keinen Stich bekommen.':'Null: Bringt den Alleinspieler dazu, einen Stich zu nehmen.';
+  const tr=s.out?`Noch ${s.out===1?'ein Trumpf':s.out+' Trümpfe'} ${s.mp===V.d&&s.kennt?'bei den anderen':'nicht gesehen'}.`:'Alle anderen Trümpfe sind gefallen.';
+  return s.mp===V.d?`Du hast ${s.al} Augen${s.kennt?'':' ohne Skat'}, ${s.al>=61?'das reicht schon':`du brauchst noch ${61-s.al} bis zu den 61`}. ${tr}`:`Ihr habt ${s.geg} Augen, ${s.geg>=60?'das reicht schon':`zum Gewinnen braucht ihr noch ${60-s.geg}`}. ${tr}`}
+function hilfDlg(){const mp=V.act?.indexOf(V.me)??-1;if(mp<0)return;const h=V.x.h||[],T=rat?.k===ratKey()?`<div class="kurz">${rat.t}</div>`:'';
+  if(!V.a){const f12=h.length===12,gut=V.ph==='bid'?reizRat?.g:rat?.g,w=g=>minValue({g,cards:h});
+    dlg('Reizhilfe',`${T}<table class="rw"><tr><th>Spiel</th><th>Rechnung</th><th>Wert</th><th>Hand</th></tr>${[0,1,2,3,4].map(g=>`<tr class="${g===gut?'gut':''}"><td>${gsym(g)} ${GN[g]}</td><td>${spText(h,g)}</td><td><b>${w(g)}</b></td><td>${f12?'':w(g)+BASE[g]}</td></tr>`).join('')}<tr class="${gut===5?'gut':''}"><td>Null</td><td>fester Wert</td><td><b>23</b></td><td>${f12?'':35}</td></tr><tr><td>Null ouvert</td><td>fester Wert</td><td><b>46</b></td><td>${f12?'':59}</td></tr></table>
+<h3>So rechnest du</h3><p>${dt('Zähle ab Kreuz-Bube, wie viele Trümpfe du lückenlos von oben hast. Das ist „mit“. Fehlt dir der Kreuz-Bube, zähle, wie viele dir von oben fehlen, bis dein erster Trumpf kommt. Das ist „ohne“.')} Dann eins für das Spiel dazu, dann mal Grundwert.</p><p>Beispiel: ohne 3, Spiel 4, mal 10 = 40.</p>${V.ph==='bid'?`<p>${dt('Liegt ein fehlender Bube im Skat, ändert sich „ohne“ und der Wert kann kleiner werden. Reize bei „ohne“ also nicht zu knapp.')}</p>`:`<p>Gereizt ist bis ${V.b[2]}. Dein Spiel muss mindestens so viel wert sein.</p>`}<p>Die hinterlegte Zeile passt nach meiner Rechnung am besten zu deinem Blatt. Es ist eine Schätzung, keine Garantie.</p>`);return}
+  const s=stand(),g=s.g,zeile=(n,cs)=>`<div class="zz"><b>${n}</b><div>${cs.map(c=>`<span class="z ${s.h.includes(c)?'du':s.sk&1<<c?'sk':V.sn&1<<c?'weg':''}">${g!==5&&(c&7)===7?gsym(c>>3):''}${RN[c&7]}</span>`).join('')}</div></div>`,
+    ord=f=>maskCards(SM[g][f]).sort((x,y)=>ST[g][y]-ST[g][x]),hoch=[0,1,2,3].filter(f=>SM[g][f]).map(f=>{const o=ord(f),top=o.find(c=>!(V.sn&1<<c)&&!(s.sk&1<<c));if(top==null)return `${SU[f]} ist komplett weg.`;const dein=s.h.includes(top);return `${SU[f]}: Am höchsten ist jetzt ${RL[top&7]}, ${dein?'<b>und du hast sie</b>':'noch nicht gesehen'}.`}),
+    leer=V.act.map((i,p)=>p===mp?'':[0,1,2,3,4].filter(f=>V.v[p]>>f&1&&(f===4||SM[g][f])).map(f=>`${esc(V.pl[i][0])} hat ${f===4?'keinen Trumpf':`kein ${SU[f]}`} mehr.`).join(' ')).filter(Boolean);
+  dlg('Karten zählen',`${T}<p>${standText()}</p><div class="zt">${g===5?'':zeile('Trumpf',ord(4))}${[3,2,1,0].filter(f=>SM[g][f]).map(f=>zeile(`${gsym(f)} ${SU[f]}`,ord(f))).join('')}</div><p class="leg"><span class="z du">A</span> deine <span class="z">A</span> noch draußen${s.kennt?'':' oder im Skat'} <span class="z weg">A</span> schon gefallen${s.kennt?' <span class="z sk">A</span> von dir gedrückt':''}</p><h3>Was jetzt zählt</h3>${hoch.map(x=>`<p>${x}</p>`).join('')}${leer.map(x=>`<p>${x}</p>`).join('')}
+${g===5?'':`<h3>Merksätze</h3><p>${mp===V.d?'Zieh zuerst Trumpf, damit deine Asse und Zehnen durchkommen. Zähl mit, wie viele Trümpfe noch draußen sind.':'Liegt dein Partner sicher vorn, gib ihm viele Augen (schmieren). Liegt der Alleinspieler vorn, gib wenig. Kommt er direkt nach dir, spiel eine lange Farbe an, kommt er als Letzter, eine kurze.'}</p>`}`)}
+function hilfe(){if(!set.hilf||!V||!V.act||rat?.k===ratKey())return;clearTimeout(hilfe.z);const k=ratKey();hilfe.z=setTimeout(()=>{if(!V||ratKey()!==k)return;try{rat=berate()||{k,t:''}}catch(e){console.error(e);rat={k,t:''}}render()},60)}
+const hilfZeile=()=>{if(!set.hilf||!V.act?.includes(V.me))return '';const t=rat?.k===ratKey()?rat.t:'…';return t?`<div class="hilf"><span>${t}</span><button data-a="mehr" id="mehr">${V.a?'Karten zählen':'Rechnung zeigen'}</button></div>`:''};
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||t.disabled)return;const d=t.dataset;
   if(d.set){set[d.set]=JSON.parse(d.v);if(d.set==='n'||d.set==='mode')set.more=set.n-1;saveSet();render();return}
   if(d.pick){const v=+d.v;if(d.pick==='me'){const i=set.opp.indexOf(v);if(i>=0)set.opp[i]=set.av;set.av=v}else{const k=+d.pick,i=set.opp.slice(0,set.n-1).indexOf(v),o=set.opp[k];if(v===set.av)set.av=o;else if(i>=0)set.opp[i]=o;set.opp[k]=v}saveSet();render();return}
@@ -318,7 +369,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
   if(a==='platz'){if(!clean(set.name)){const e=$('name');e.focus();e.scrollIntoView({block:'center'});return}Net.warteName=false;Net.peers();return}
   if(a==='absagen'){Net.einl=null;store.set('einl',null);render();return}
   if(a==='zurueck'){Net.lade(store.get('letzter').code);return}
-  if(a==='netz'){dlg('Verbindung',`<p>Eine funktionierende Leitung genügt.</p>${SkatRaum.server.map(([n,o,g])=>`<p><b>${esc(n)}</b>: ${o?'verbunden':'nicht verbunden'}${!o&&g?` (${esc(g)})`:''}</p>`).join('')}<p>Andere Geräte an diesem Tisch: ${Net.leute().length}. Fassung 7.</p>`);return}
+  if(a==='netz'){dlg('Verbindung',`<p>Eine funktionierende Leitung genügt.</p>${SkatRaum.server.map(([n,o,g])=>`<p><b>${esc(n)}</b>: ${o?'verbunden':'nicht verbunden'}${!o&&g?` (${esc(g)})`:''}</p>`).join('')}<p>Andere Geräte an diesem Tisch: ${Net.leute().length}. Fassung 8.</p>`);return}
   if(a==='einladen'){const u=SkatRaum.link(G?.code),ok=t=>{const e=$('geteilt');if(e)e.textContent=t};
     if(navigator.share)navigator.share({title:'Skat am Stammtisch',text:`${clean(set.name)||'Jemand'} lädt dich zum Skat ein:`,url:u}).catch(()=>{});
     else navigator.clipboard?.writeText(u).then(()=>ok('Link kopiert: '+u),()=>ok(u))??ok(u);return}
@@ -338,7 +389,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
   else if(a==='sayhand')act({k:'hand',g:gs,...ann()});
   else if(a==='saydrop')act({k:'drop',g:gs,ouv:gs===5&&!!opt.ouv,drop:sel});
   else if(a==='up'){$('dlg').close();act({k:'up'})}
-  else if(a==='tip'){t.textContent='…';t.disabled=true;setTimeout(makeTip,20)}});
+  else if(a==='hilfe'){set.hilf=!set.hilf;rat=null;saveSet();render()}
+  else if(a==='mehr')hilfDlg();
+  else if(a==='uebern'){if(rat?.drop){sel=rat.drop.slice();gs=rat.g;opt={ouv:rat.ouv};render()}}});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.o){opt[t.dataset.o]=t.checked;if(t.checked&&V.ph==='hand'&&gs!==5){if(t.dataset.o==='ouv')opt.sa=opt.swa=true;if(t.dataset.o==='swa')opt.sa=true}if(!t.checked&&t.dataset.o==='sa')opt.swa=opt.ouv=false;if(!t.checked&&t.dataset.o==='swa')opt.ouv=false;render()}});
 $('dlg').addEventListener('close',()=>{if(hold){hold=false;loop()}});

@@ -14,7 +14,8 @@ Auf den Startbildschirm: iPhone und iPad in Safari über „Teilen“ und „Zum
 ## Was die App kann
 
 - Regeln nach der Internationalen Skatordnung, drei oder vier Spieler, Abrechnung nach Seeger-Fabian
-- Computergegner in drei Stärken, Tipps, Hinwerfen mit Prüfung
+- Hilfe-Knopf für jeden Spieler: Reizwerte ausrechnen, Spielempfehlung mit Begründung, Karten zählen
+- Computergegner in drei Stärken, Hinwerfen mit Prüfung
 - Deutsches und französisches Blatt, Hoch- und Querformat
 
 ## Technik
