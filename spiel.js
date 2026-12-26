@@ -163,21 +163,30 @@ function discards(c12,g,k){const m=maskOf(c12),r=[];
   r.sort((x,y)=>y[0]-x[0]);return r.slice(0,k)}
 function startS(h,d,g,skat){const sk=maskOf(skat);return {g,d,h:h.map(x=>x.slice()),t:[],lead:0,seen:0,sk,eyes:skEyes(sk),dt:0,n:0,v:[0,0,0],dp:[]}}
 function simulate(h10,p,g,opt){ // opt: n, known (gedrückte Karten) oder skat unbekannt, hand, bid
-  let win=0,u=0;const m=maskOf(h10)|(opt.known?maskOf(opt.known):0),U=[];for(let c=0;c<32;c++)if(!(m&1<<c))U.push(c);
+  let win=0,u=0;const w=[],m=maskOf(h10)|(opt.known?maskOf(opt.known):0),U=[];for(let c=0;c<32;c++)if(!(m&1<<c))U.push(c);
   for(let i=0;i<opt.n;i++){shuffle(U);let my=h10,sk=opt.known,k=0;
     if(!sk){sk=U.slice(20,22);if(!opt.hand){const c12=[...h10,...sk],d=discards(c12,g,1)[0];my=c12.filter(c=>c!==d[1]&&c!==d[2]);sk=[d[1],d[2]]}}
     const h=[];h[p]=my;h[(p+1)%3]=U.slice(0,10);h[(p+2)%3]=U.slice(10,20);
     const a={g,hand:opt.hand,ouv:opt.ouv,bid:opt.bid||18,cards:[...my,...sk]},S=rollout(startS(h,p,g,sk),a),r=score(a,S.eyes,S.dt,S.n);
-    win+=r.won;u+=r.pts+(r.won?50:-50)}
-  return {p:win/opt.n,u:u/opt.n}}
+    win+=r.won;if(r.won)w.push(r.value);u+=r.pts+(r.won?50:-50)}
+  return {p:win/opt.n,u:u/opt.n,w}}
+// höchstes Gebot bis v, das in mindestens dem Anteil q der Fälle gewonnen wird (ein Bube im Skat kann den Wert senken)
+const sicherBis=(r,n,v,q)=>BIDS.reduce((b,x)=>x<=v&&r.w.filter(y=>y>=x).length>=q*n?x:b,0);
 const LV=[{n:7,p:.66},{n:24,p:.6},{n:60,p:.58}];
 function botLimit(h,p,level){
   const L=LV[level];let lim=0,g0=-1;
   for(let g=0;g<6;g++){
     const v=g===5?(shape(maskOf(h),5)===0?46:23):BASE[g]*(spitzen(h,g).n+1);
     if(v<=lim)continue;if(g<5&&pop(maskOf(h)&SM[g][4])<(g===4?2:4))continue;if(g===5&&shape(maskOf(h),5)<-9)continue;
-    if(simulate(h,p,g,{n:L.n}).p>=L.p){lim=v;g0=g}}
+    const x=sicherBis(simulate(h,p,g,{n:L.n}),L.n,v,L.p);if(x>lim){lim=x;g0=g}}
   return {lim,g:g0}}
+// Vorsichtige Einschätzung für die Hilfe, je Spiel: s 2 = gut, 1 = riskant, 0 = zu schwach
+function reizTipp(h,p){const m=maskOf(h),bu=pop(m&0x80808080),l=[];
+  for(let g=0;g<6;g++){const ouv=g===5&&shape(m,5)===0,wert=g===5?(ouv?46:23):BASE[g]*(spitzen(h,g).n+1),n=400,tr=g===5?0:pop(m&SM[g][4]),
+      x=simulate(h,p,g,{n}),duenn=g<4?tr<5||tr===5&&bu<2:g===4&&!bu,s=x.p<.55?0:duenn||x.p<.72?1:2;
+    l.push({g,wert,tr,bu,p:x.p,duenn,s,lim:s===2?sicherBis(x,n,wert,.72):0})}
+  const gut=l.filter(x=>x.lim).sort((a,b)=>b.lim-a.lim||b.p-a.p)[0],risk=l.filter(x=>x.s===1).sort((a,b)=>b.p-a.p)[0];
+  return {l,gut,risk,lim:gut?.lim||0,g:gut?gut.g:-1}}
 function botHand(h,p,bid,level){ // Handspiel?
   if(level===0)return null;let b=null;
   for(let g=0;g<6;g++){const nu=g===5,v=nu?35:BASE[g]*(spitzen(h,g).n+2);if(v<bid)continue;
