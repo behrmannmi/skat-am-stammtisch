@@ -1,76 +1,87 @@
 // Copyright (c) 2026 Michael Behrmann. Alle Rechte vorbehalten. Siehe LICENSE.
 // Live-Verbindung der Familienfassung.
-// Alle Geräte mit demselben Tischcode finden sich über einen festen Namen beim Vermittlungsdienst (PeerJS).
-// Das erste Gerät wird Knoten, die anderen verbinden sich mit ihm. Fällt es aus, übernimmt ein anderes.
+// Alle Geräte mit demselben Familiencode tauschen Nachrichten über öffentliche Vermittlungsserver (MQTT über WebSocket).
+// Jede Nachricht ist mit einem Schlüssel aus dem Familiencode verschlüsselt. Es laufen mehrere Server gleichzeitig,
+// damit der Ausfall eines Servers nicht stört.
 {
-const ZEICHEN='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ZEICHEN='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',SERVER=window.SKAT_SERVER||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const sauber=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
 const neu=()=>[...crypto.getRandomValues(new Uint8Array(10))].map(x=>ZEICHEN[x%32]).join('');
 const lies=()=>{try{return localStorage.getItem('skat.tisch')}catch{return null}};
-let code=sauber(new URLSearchParams(location.search).get('tisch'));
-const eingeladen=code.length>=6;
-if(!eingeladen)code=sauber(lies())||neu();
+const alt=sauber(lies());let code=sauber(new URLSearchParams(location.search).get('tisch'));
+const ausLink=code.length>=6,eingeladen=ausLink&&code!==alt;
+if(!ausLink)code=alt||neu();
 try{localStorage.setItem('skat.tisch',code)}catch{}
 const link=()=>location.origin+location.pathname+'?tisch='+code;
 // Code in der Adresse halten: So behält ihn auch das Symbol auf dem iPhone-Startbildschirm
 if(location.protocol!=='file:')history.replaceState(null,'',link());
 
-const HUB='skat-stammtisch-'+code.toLowerCase(),ich=neu().toLowerCase(),TOT=14000;
-let meins={},andere=new Map(),peer=null,oben=null,kinder=new Map(),rolle='aus',an=false,runde=0,versuche=0,verbunden=false;
-const hoerer=new Set(),status=new Set();let geplant=false;
-const alle=()=>[{peer:ich,sameTab:true,isMe:true,kind:'viewer',presence:meins},...[...andere].map(([k,v])=>({peer:k,sameTab:false,isMe:false,kind:'viewer',presence:v.p}))];
-const melde=()=>{if(geplant)return;geplant=true;setTimeout(()=>{geplant=false;const peers=alle();hoerer.forEach(f=>f({peers}))},0)};
-const zeige=x=>{if(verbunden!==x){verbunden=x;status.forEach(f=>f(x))}};
-const schick=(c,m)=>{try{if(c?.open)c.send(m)}catch{}};
-const verteile=(m,ausser)=>kinder.forEach((c,k)=>{if(k!==ausser)schick(c,m)});
-const gueltig=m=>m&&typeof m==='object'&&JSON.stringify(m).length<20000;
-const merke=(k,p)=>{if(typeof k!=='string'||k===ich||k.length>40||!p||typeof p!=='object')return;andere.set(k,{p,t:Date.now()});melde()};
-const weg=k=>{if(andere.delete(k))melde()};
-const sage=()=>{const m={f:ich,p:meins};rolle==='knoten'?verteile(m):schick(oben,m)};
+// ---------- Kleinster nötiger Teil von MQTT 3.1.1: verbinden, abonnieren, senden, empfangen ----------
+const TE=new TextEncoder(),TD=new TextDecoder();
+const text=s=>{const b=TE.encode(s);return[b.length>>8,b.length&255,...b]};
+const paket=(kopf,teile)=>{let n=0;for(const t of teile)n+=t.length;const l=[];let x=n;do{let b=x%128;x=x>>7;if(x)b|=128;l.push(b)}while(x);
+  const a=new Uint8Array(1+l.length+n);a[0]=kopf;a.set(l,1);let o=1+l.length;for(const t of teile){a.set(t,o);o+=t.length}return a};
+class Leitung{
+  constructor(url,thema,empfang,status){Object.assign(this,{url,thema,empfang,status,offen:false,warte:1000,rest:new Uint8Array(0)});this.auf()}
+  auf(){if(this.ende)return;clearTimeout(this.neu);let w;try{w=this.ws=new WebSocket(this.url,'mqtt')}catch{return this.spaeter()}
+    w.binaryType='arraybuffer';this.rest=new Uint8Array(0);this.gehoert=Date.now();
+    const frist=setTimeout(()=>{if(!this.offen)w.close()},9000);
+    w.onopen=()=>w.send(paket(0x10,[text('MQTT'),[4,2,0,40],text('skat-'+neu())]));
+    w.onmessage=e=>{if(w!==this.ws)return;this.gehoert=Date.now();const d=new Uint8Array(e.data),a=new Uint8Array(this.rest.length+d.length);a.set(this.rest);a.set(d,this.rest.length);this.rest=a;this.lese()};
+    w.onclose=()=>{clearTimeout(frist);if(w!==this.ws)return;if(this.offen){this.offen=false;this.status()}this.spaeter()};w.onerror=()=>{}}
+  spaeter(){if(this.ende)return;clearTimeout(this.neu);this.neu=setTimeout(()=>this.auf(),this.warte+Math.random()*500);this.warte=Math.min(this.warte*2,20000)}
+  lese(){for(;;){const a=this.rest;let n=0,m=1,i=1,b;do{if(i>=a.length)return;b=a[i++];n+=(b&127)*m;m*=128}while(b&128&&i<6);
+      if(a.length<i+n)return;const typ=a[0]>>4,qos=a[0]>>1&3,k=a.subarray(i,i+n);this.rest=a.slice(i+n);
+      if(typ===2){if(k[1]!==0){this.ws.close();return}this.ws.send(paket(0x82,[[0,1],text(this.thema),[0]]))}
+      else if(typ===9){if(k[2]===128){this.ws.close();return}this.offen=true;this.warte=1000;this.status()}
+      else if(typ===3){const l=k[0]<<8|k[1];this.empfang(k.slice(2+l+(qos?2:0)))}}}
+  sende(b){if(this.offen&&this.ws.readyState===1)this.ws.send(paket(0x30,[text(this.thema),b]))}
+  puls(){if(!this.offen)return;if(Date.now()-this.gehoert>45000){const w=this.ws;this.offen=false;this.ws=null;try{w.close()}catch{}this.status();this.auf();return}this.ws.send(new Uint8Array([0xc0,0]))}
+  frisch(){this.warte=1000;if(!this.offen){try{const w=this.ws;this.ws=null;w?.close()}catch{}this.auf()}}
+}
 
-function schluss(){runde++;kinder.clear();oben=null;rolle='aus';const p=peer;peer=null;try{p?.destroy()}catch{}}
-function nochmal(ms){schluss();const r=runde;versuche++;if(versuche>1)zeige(false);setTimeout(()=>{if(an&&r===runde)suche()},ms??700+Math.random()*2300)}
-const neuerPeer=id=>{const o={debug:0,...(window.SKAT_PEER||{})};return id?new Peer(id,o):new Peer(o)};
-function suche(){schluss();const r=runde,p=peer=neuerPeer();let fertig=false;
-  const zeit=setTimeout(()=>{if(r===runde&&!fertig)nochmal()},12000);
-  p.on('open',()=>{if(r!==runde)return;const c=oben=p.connect(HUB,{reliable:true,serialization:'json'});
-    c.on('open',()=>{if(r!==runde)return;fertig=true;clearTimeout(zeit);rolle='gast';versuche=0;oben.t=Date.now();zeige(true);sage()});
-    c.on('data',m=>{if(r!==runde||!gueltig(m))return;c.t=Date.now();
-      if(m.da&&Array.isArray(m.da)){const t=Date.now();m.da.forEach(k=>{const a=andere.get(k);if(a)a.t=t})}
-      else if(m.weg)weg(m.weg);else merke(m.f,m.p)});
-    c.on('close',()=>{if(r===runde)nochmal(300+Math.random()*1500)})});
-  p.on('error',e=>{if(r!==runde)return;clearTimeout(zeit);if(e.type==='peer-unavailable')knoten();else nochmal(e.type==='network'||e.type==='server-error'?4000:undefined)})}
-function knoten(){schluss();const r=runde,p=peer=neuerPeer(HUB);
-  p.on('open',()=>{if(r!==runde)return;rolle='knoten';versuche=0;zeige(true)});
-  p.on('connection',c=>{let k=null;if(kinder.size>=12){c.on('open',()=>c.close());return}
-    c.on('data',m=>{if(r!==runde||!gueltig(m))return;c.t=Date.now();
-      if(!k){if(typeof m.f!=='string'||m.f===ich||m.f.length>40)return;k=m.f;kinder.set(k,c);schick(c,{f:ich,p:meins});andere.forEach((v,j)=>{if(j!==k)schick(c,{f:j,p:v.p})})}
-      if(m.hb){const a=andere.get(k);if(a)a.t=Date.now();return}
-      if(m.f===k&&kinder.get(k)===c){merke(k,m.p);verteile({f:k,p:m.p},k)}});
-    c.on('close',()=>{if(r===runde&&k&&kinder.get(k)===c){kinder.delete(k);weg(k);verteile({weg:k})}})});
-  p.on('disconnected',()=>{if(r===runde&&!p.destroyed)setTimeout(()=>{if(r===runde&&p.disconnected&&!p.destroyed)try{p.reconnect()}catch{}},1500)});
-  p.on('error',e=>{if(r!==runde)return;if(e.type==='unavailable-id')nochmal();else if(rolle!=='knoten')nochmal(4000)})}
-setInterval(()=>{if(!an)return;const t=Date.now();
-  if(rolle==='knoten'){verteile({da:[ich,...kinder.keys()]});kinder.forEach((c,k)=>{if(t-(c.t||t)>TOT){kinder.delete(k);try{c.close()}catch{}weg(k);verteile({weg:k})}})}
-  else if(rolle==='gast'){schick(oben,{hb:1});if(t-oben.t>TOT)return nochmal(200)}
-  andere.forEach((v,k)=>{if(t-v.t>TOT+6000)weg(k)})},3500);
-// Nach dem Entsperren des Handys sofort neu verbinden statt auf das Zeitlimit zu warten
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&an){if(rolle==='gast'&&Date.now()-oben.t>6000||rolle==='aus')nochmal(100);else if(rolle==='knoten'&&peer?.disconnected)try{peer.reconnect()}catch{}}});
-addEventListener('pagehide',()=>{if(rolle==='knoten')verteile({weg:ich});try{peer?.destroy()}catch{}});
-addEventListener('pageshow',e=>{if(e.persisted&&an)nochmal(100)});
+// ---------- Raum: jeder teilt seinen Zustand, alle sehen alle ----------
+const ich=neu().toLowerCase(),TOT=17000;let meins={},nr=0,schluessel=null,leitungen=[],an=false,verbunden=false,geplant=false;
+const andere=new Map(),hoerer=new Set(),status=new Set();
+const alle=()=>[{peer:ich,sameTab:true,isMe:true,kind:'viewer',presence:meins},...[...andere].filter(([,v])=>v.p).map(([k,v])=>({peer:k,sameTab:false,isMe:false,kind:'viewer',presence:v.p}))];
+const melde=()=>{if(geplant)return;geplant=true;setTimeout(()=>{geplant=false;const peers=alle();hoerer.forEach(f=>f({peers}))},0)};
+const lage=()=>{const x=leitungen.some(l=>l.offen);if(x!==verbunden){verbunden=x;status.forEach(f=>f(x))}};
+// Nacheinander verschlüsseln, damit die Reihenfolge stimmt
+let kette=Promise.resolve();
+const funk=m=>{if(!schluessel)return;const s=JSON.stringify({f:ich,...m});kette=kette.then(async()=>{const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},schluessel,TE.encode(s))),b=new Uint8Array(12+c.length);b.set(iv);b.set(c,12);leitungen.forEach(l=>l.sende(b))}).catch(()=>{})};
+const ganz=x=>funk({n:nr,p:meins,...x});
+async function hoere(b){if(b.length<30||b.length>60000)return;let m;try{m=JSON.parse(TD.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},schluessel,b.slice(12))))}catch{return}
+  const k=m.f;if(typeof k!=='string'||k===ich||k.length>20)return;
+  if(m.weg){if(andere.delete(k))melde();return}
+  if(m.will===ich){ganz();return}
+  let a=andere.get(k);if(!a){if(andere.size>20)return;andere.set(k,a={n:-1,p:null})}a.t=Date.now();
+  if(m.p&&typeof m.p==='object'){if(m.n>a.n){a.n=m.n;a.p=m.p;melde()}if(m.hallo&&a.gruss!==m.hallo){a.gruss=m.hallo;ganz()}}
+  else if(Number.isFinite(m.n)&&m.n>a.n&&Date.now()-(a.frage||0)>1500){a.frage=Date.now();funk({will:k})}}
+const hallo=()=>ganz({hallo:Date.now()});
+async function start(){if(an)return;an=true;
+  const roh=await crypto.subtle.importKey('raw',TE.encode('skat-stammtisch:'+code),'PBKDF2',false,['deriveKey','deriveBits']),salz=s=>({name:'PBKDF2',hash:'SHA-256',salt:TE.encode('skat-am-stammtisch-'+s),iterations:150000});
+  schluessel=await crypto.subtle.deriveKey(salz('inhalt'),roh,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  const t=[...new Uint8Array(await crypto.subtle.deriveBits(salz('thema'),roh,96))].map(x=>x.toString(16).padStart(2,'0')).join('');
+  leitungen=SERVER.map(u=>new Leitung(u,'skat-am-stammtisch/'+t,hoere,()=>{lage();hallo()}));
+  setInterval(()=>{funk({n:nr});const j=Date.now();andere.forEach((v,k)=>{if(j-v.t>TOT){andere.delete(k);melde()}})},4000);
+  setInterval(()=>leitungen.forEach(l=>l.puls()),20000)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&an){const j=Date.now();andere.forEach(v=>v.t=Math.max(v.t,j-TOT+9000));leitungen.forEach(l=>l.frisch());hallo()}});
+addEventListener('online',()=>leitungen.forEach(l=>l.frisch()));
+addEventListener('pagehide',()=>{if(an)funk({weg:1})});
+addEventListener('pageshow',e=>{if(e.persisted&&an){leitungen.forEach(l=>l.frisch());hallo()}});
 
 const raum={peers:alle,connected:()=>verbunden,onPeers(f){hoerer.add(f);melde();return()=>hoerer.delete(f)},onConnection(f){status.add(f);setTimeout(()=>f(verbunden));return()=>status.delete(f)},
-  async presence(x){meins={...meins};for(const k in x)if(x[k]===null)delete meins[k];else meins[k]=JSON.parse(JSON.stringify(x[k]));sage();melde()}};
-window.SkatRaum={raum,eingeladen,get code(){return code},link,get rolle(){return rolle},
-  start(){if(!an&&window.Peer){an=true;suche()}},
-  wechsel(s){const c=sauber(s);if(c.length<6)return false;try{localStorage.setItem('skat.tisch',c)}catch{}location.href=location.pathname+'?tisch='+c;return true}};
-window.claude={use:async n=>n==='room'&&window.Peer?raum:null};
+  async presence(x){const vor=JSON.stringify(meins),n={...meins};for(const k in x)if(x[k]===null)delete n[k];else n[k]=JSON.parse(JSON.stringify(x[k]));if(JSON.stringify(n)===vor)return;meins=n;nr++;ganz();melde()}};
+const geht=!!(window.WebSocket&&crypto.subtle);
+window.SkatRaum={raum,eingeladen,get code(){return code},link,start,get server(){return leitungen.map(l=>[l.url,l.offen])},
+  wechsel(s){const c=sauber(s);if(c.length<6)return false;location.href=location.pathname+'?tisch='+c;return true}};
+window.claude={use:async n=>n==='room'&&geht?raum:null};
 
 // Bildschirm während einer Partie anlassen, sonst reißt die Verbindung ab
 let wach=null;const wachbleiben=async()=>{try{if(document.visibilityState==='visible'&&window.SKAT?.V&&(!wach||wach.released))wach=await navigator.wakeLock?.request('screen')}catch{}};
 document.addEventListener('click',wachbleiben);document.addEventListener('visibilitychange',wachbleiben);
 
-// Startbildschirm: iPhone und iPad merken sich die Adresse samt Tischcode, alle anderen nutzen das Manifest
+// Startbildschirm: iPhone und iPad merken sich die Adresse samt Familiencode, alle anderen nutzen das Manifest
 const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 SkatRaum.ios=ios;SkatRaum.installiert=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!ios){const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.append(l)}

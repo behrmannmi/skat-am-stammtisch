@@ -6,7 +6,7 @@ Skat für die Familie, im Browser und als App auf dem Startbildschirm. Allein ge
 
 1. Einladungslink öffnen. Er enthält den Familiencode.
 2. App auf den Startbildschirm legen: iPhone und iPad in Safari über „Teilen“ und „Zum Home-Bildschirm“, Android über „App installieren“.
-3. Einer eröffnet einen Tisch, die anderen sehen ihn und tippen auf „Mitspielen“.
+3. Einer tippt auf „Ich bin Spielleiter“, legt Blatt, Länge und Spielerzahl fest und eröffnet den Tisch. Alle anderen tippen auf „Ich spiele mit“ und sitzen dann automatisch am Tisch.
 
 Der Familiencode steht nur im Link und auf den Geräten, nicht in diesem Repository.
 
@@ -27,7 +27,7 @@ Reine statische Seite ohne Server und ohne Build-Schritt.
 | `verbindung.js` | Familiencode und Live-Verbindung |
 | `sw.js` | Speichert die App für das Spielen ohne Internet |
 
-**Datenschutz:** Beim Spielen mit der Familie vermittelt der öffentliche Dienst PeerJS den ersten Kontakt; dabei werden auch ein STUN-Server von Google und bei Bedarf Weiterleitungsserver von PeerJS genutzt. Diese Dienste sehen die IP-Adressen der Geräte. Handkarten werden zusätzlich für den jeweiligen Spieler verschlüsselt. Wer allein spielt, nutzt diese Dienste nicht. Namen, Einstellungen und Spielstände bleiben auf den Geräten der Mitspieler.
+**Verbindung und Datenschutz:** Beim Spielen mit der Familie laufen die Nachrichten über öffentliche, kostenlose MQTT-Server (EMQX, HiveMQ, Mosquitto). Sie sind mit einem Schlüssel aus dem Familiencode verschlüsselt, Handkarten zusätzlich für den jeweiligen Spieler. Die Server sehen die IP-Adressen der Geräte, aber nicht die Inhalte. Eine Garantie, dass sie immer erreichbar sind, gibt es nicht; deshalb nutzt die App mehrere zugleich. Wer allein spielt, nutzt sie nicht. Namen, Einstellungen und Spielstände bleiben auf den Geräten der Mitspieler.
 
 ## Lizenz
 

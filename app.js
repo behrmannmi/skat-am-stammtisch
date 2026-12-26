@@ -6,14 +6,15 @@ AV.forEach(a=>a.src='data:image/svg+xml;utf8,'+encodeURIComponent(a.svg));
 const RING=['#ffc83d','#5cc8ff','#8be28b','#ff9ad0'],LN=['Leicht','Mittel','Schwer'];
 const DE=[0,1,2,3].map(i=>`<i class="su" style="--s:${i}"></i>`);
 let SYM,RN,GN,SU,RL;
-function setDeck(){const de=set.deck==='de';SU=de?['Schellen','Rot','Grün','Eichel']:['Karo','Herz','Pik','Kreuz'];GN=[...SU,'Grand','Null'];RL=['7','8','9',de?'Ober':'Dame','König','10',de?'Daus':'Ass',de?'Unter':'Bube'];RN=['7','8','9',de?'O':'D','K','10',de?'D':'A',de?'U':'B'];SYM=de?DE:['♦\uFE0E','♥\uFE0E','♠\uFE0E','♣\uFE0E']}
-const dt=t=>set.deck!=='de'?t:t.replace(/Kreuz-Bube/g,'Eichel-Unter').replace(/Buben/g,'Unter').replace(/Bube/g,'Unter').replace(/Dame/g,'Ober').replace(/Ass/g,'Daus').replace(/Kreuz/g,'Eichel').replace(/Pik/g,'Grün').replace(/Herz/g,'Rot').replace(/Karo/g,'Schellen');
+let dkDe=false;
+function setDeck(){const de=dkDe=V?.dk!=null?V.dk===1:(Net.join?false:set.deck==='de');SU=de?['Schellen','Rot','Grün','Eichel']:['Karo','Herz','Pik','Kreuz'];GN=[...SU,'Grand','Null'];RL=['7','8','9',de?'Ober':'Dame','König','10',de?'Daus':'Ass',de?'Unter':'Bube'];RN=['7','8','9',de?'O':'D','K','10',de?'D':'A',de?'U':'B'];SYM=de?DE:['♦\uFE0E','♥\uFE0E','♠\uFE0E','♣\uFE0E']}
+const dt=t=>!dkDe?t:t.replace(/Kreuz-Bube/g,'Eichel-Unter').replace(/Buben/g,'Unter').replace(/Bube/g,'Unter').replace(/Dame/g,'Ober').replace(/Ass/g,'Daus').replace(/Kreuz/g,'Eichel').replace(/Pik/g,'Grün').replace(/Herz/g,'Rot').replace(/Karo/g,'Schellen');
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),uid=()=>Math.random().toString(36).slice(2,10);
 const store={get(k){try{return JSON.parse(localStorage.getItem('skat.'+k))}catch{return null}},set(k,v){try{v===null?localStorage.removeItem('skat.'+k):localStorage.setItem('skat.'+k,JSON.stringify(v))}catch{}}};
 const int=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b,clean=s=>String(s??'').replace(/[\u0000-\u001f\u200b-\u202e]/g,'').trim().slice(0,14);
 let set={name:'',av:1,mode:SkatRaum.eingeladen?'net':'solo',n:3,level:1,rounds:12,more:1,opp:[0,2,3],deck:'fr2',speed:900,rid:uid(),...store.get('set')};
 if(set.deck!=='de')set.deck='fr2';
-if(SkatRaum.eingeladen&&!store.get('code')){set.mode='net'}store.set('code',SkatRaum.code);
+if(SkatRaum.eingeladen)set.mode='net';
 if(!set.mv){set.mv=1;set.more=3}
 const saveSet=()=>store.set('set',set);
 let G=null,V=null,timer=null,ff=false,sel=[],gs=null,opt={},handMode=false,lastKey=null,lastT='',tip=null,taken=[];
@@ -26,7 +27,7 @@ function newGame(net){
   const me={name:clean(set.name)||'Spieler',av:set.av,k:'me'},pl=[me],free=[0,1,2,3].filter(a=>a!==set.av);
   if(net){for(let i=1;i<set.n;i++)pl.push(i<=Math.min(set.more,set.n-1)?{name:'',av:0,k:'open'}:bot(i,free.pop()))}
   else for(let i=0;i<set.n-1;i++)pl.push(bot(i,set.opp[i]));
-  G={tid:uid(),net,cfg:{n:set.n,level:set.level,rounds:set.rounds},pl,no:0,dealer:set.n-1,list:[],key:0,D:null,ph:net?'lobby':'bid'};
+  G={tid:uid(),net,cfg:{n:set.n,level:set.level,rounds:set.rounds,deck:set.deck},t0:Date.now(),pl,no:0,dealer:set.n-1,list:[],key:0,D:null,ph:net?'lobby':'bid'};
   if(!net)newDeal();}
 function newDeal(){const n=G.cfg.n,d=deal();if(G.no)G.dealer=(G.dealer+1)%n;else G.dealer=Math.random()*n|0;G.no++;
   const act=n===3?[1,2,3].map(i=>(G.dealer+i)%n):[1,2,3].map(i=>(G.dealer+i)%n);
@@ -84,7 +85,7 @@ function loop(){clearTimeout(timer);if(!G||!G.D||hold)return;
       const S=G.D.S;if(G.ph==='play')apply(a,{key:G.key,k:'card',c:legal(S.h[actorPos()],S.t,S.g)[0]});else if(G.ph==='drop')apply(a,{key:G.key,k:'drop',g:4,drop:G.D.h[actorPos()].slice(0,2)});else apply(a,{key:G.key,k:G.ph==='bid'?'bid':'skat',v:false})}
     changed()},ff?30:G.ph==='bid'?set.speed*.8:G.ph==='play'&&!G.D.S.n&&!G.D.S.t.length?set.speed*2.8:set.speed)}
 function totals(n,list){const t=Array.from({length:n},()=>[0,0,0]);for(const [k,p,v] of list)if(p>=0){t[p][0]+=v;t[p][v>0?1:2]++}return t}
-function view(){const D=G.D,c=G.cfg,o={tid:G.tid,n:c.n,lv:c.level,rd:c.rounds,pl:G.pl.map(p=>[p.name,p.av,p.k[0],p.off?1:0]),ph:G.ph,key:G.key,no:G.no,ls:G.list.slice(-60),tt:totals(c.n,G.list)};
+function view(){const D=G.D,c=G.cfg,o={tid:G.tid,t0:G.t0||0,dk:G.net?(c.deck==='de'?1:0):null,n:c.n,lv:c.level,rd:c.rounds,pl:G.pl.map(p=>[p.name,p.av,p.k[0],p.off?1:0]),ph:G.ph,key:G.key,no:G.no,ls:G.list.slice(-60),tt:totals(c.n,G.list)};
   if(!D)return o;const S=D.S,p=actorPos();
   Object.assign(o,{dl:G.dealer,act:D.act,w:p,b:[D.b.call,D.b.hear,D.b.val,D.b.turn==='call'?0:1,D.b.stage],say:D.say,cnt:(S?S.h:D.h).map(h=>h.length),d:D.d,rdy:D.rdy,nx:D.nx??-1,ld_:lastDeal()?1:0});
   if(S){const {cards,...a}=D.a;Object.assign(o,{a,t:D.pt?D.pt.cards:S.t,ld:D.pt?D.pt.lead:S.lead,tw:D.pt?D.pt.w:-1,lt:D.lt&&{c:D.lt.cards,l:D.lt.lead,w:D.lt.w},dt:S.dt,nt:S.n,sn:S.seen,v:S.v,pe:S.eyes-skEyes(S.sk),dp:S.dp,oh:D.a.ouv?S.h[S.d]:null})}
@@ -97,7 +98,7 @@ function act(x){x={key:V.key,...x};if(V.me===0&&G){if(apply(0,x))changed()}else 
 
 // ---------- Live-Verbindung: Raum aller, die die Seite offen haben ----------
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),EC={name:'ECDH',namedCurve:'P-256'};
-const Net={room:null,state:'wait',kp:null,pk:null,keys:{},join:null,seq:0,busy:false,again:false,gone:0,
+const Net={rolle:null,room:null,state:'wait',kp:null,pk:null,keys:{},join:null,seq:0,busy:false,again:false,gone:0,
   async init(){try{const r=await window.claude?.use?.('room');if(!r){this.state='none';render();return}
       this.kp=await crypto.subtle.generateKey(EC,false,['deriveKey']);this.pk=b64(await crypto.subtle.exportKey('raw',this.kp.publicKey));
       this.room=r;this.state='ok';r.onPeers(()=>this.peers(),()=>{this.state='none';render()});r.onConnection(c=>{this.conn=c;render()},()=>{});
@@ -105,16 +106,25 @@ const Net={room:null,state:'wait',kp:null,pk:null,keys:{},join:null,seq:0,busy:f
   async key(pk){return this.keys[pk]??=await crypto.subtle.deriveKey({name:'ECDH',public:await crypto.subtle.importKey('raw',ub(pk),EC,false,[])},this.kp.privateKey,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])},
   async enc(pk,o){const iv=crypto.getRandomValues(new Uint8Array(12)),c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await this.key(pk),new TextEncoder().encode(JSON.stringify(o)));return b64(iv)+'.'+b64(c)},
   async dec(pk,s){const [i,c]=s.split('.');return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(i)},await this.key(pk),ub(c))))},
+  da(){if(!this.room)return;const w=set.mode==='net'||G?.net||this.join?{n:clean(set.name)||'Ohne Namen',a:set.av}:null;this.room.presence({w}).catch(()=>{})},
+  leute(){return (this.room?.peers()??[]).filter(p=>!p.sameTab&&p.presence.w&&typeof p.presence.w==='object').map(p=>[clean(p.presence.w.n)||'Ohne Namen',int(p.presence.w.a,0,3)?p.presence.w.a:0])},
+  offen(){return this.tables().filter(p=>p.presence.t.v.ph==='lobby'&&Array.isArray(p.presence.t.v.pl)&&p.presence.t.v.pl.some(q=>q[2]==='o')).sort((a,b)=>(a.presence.t.v.t0-b.presence.t.v.t0)||(a.presence.t.v.tid<b.presence.t.v.tid?-1:1))},
   tables(){return (this.room?.peers()??[]).filter(p=>!p.sameTab&&p.presence.t?.v&&typeof p.presence.t.v.tid==='string')},
   async publish(){if(!this.room||!G?.net)return;if(this.busy){this.again=true;return}this.busy=true;
     do{this.again=false;try{const v=view(),x={};for(let i=1;i<G.pl.length;i++){const p=G.pl[i];if(p.k==='net'&&p.pk&&!p.off)x[i]=await this.enc(p.pk,{key:v.key,...priv(i)})}
         while(JSON.stringify(v).length+JSON.stringify(x).length>9000&&v.ls.length)v.ls=v.ls.slice(Math.ceil(v.ls.length/4));
         if(G?.net)await this.room.presence({t:{v,x,pk:this.pk}})}catch(e){console.error(e)}}while(this.again);this.busy=false},
   close(){this.room?.presence({t:null,j:null}).catch(()=>{})},
-  enter(tid,name){this.join={tid,name};store.set('join',this.join);this.room.presence({j:{to:tid,rid:set.rid,name:clean(set.name)||'Gast',av:set.av,pk:this.pk}});this.peers()},
+  enter(tid,name){this.gone=0;set.last=tid;saveSet();this.join={tid,name};store.set('join',this.join);this.room.presence({j:{to:tid,rid:set.rid,name:clean(set.name)||'Gast',av:set.av,pk:this.pk}});this.peers()},
   leave(){this.join=null;V=null;store.set('join',null);this.close();render()},
   async send(x){const t=this.host;if(!t)return;tip=null;const a=await this.enc(t.pk,x);await this.room.presence({j:{to:this.join.tid,rid:set.rid,name:clean(set.name)||'Gast',av:set.av,pk:this.pk,a}})},
-  async peers(){if(G?.net){await this.hostSide()}else if(this.join)await this.guestSide();else render()},
+  async peers(){
+    // Haben zwei gleichzeitig einen Tisch eröffnet, bleibt der ältere, der andere setzt sich dazu
+    if(G?.net&&G.ph==='lobby'){const a=this.offen()[0]?.presence.t.v;if(a&&(a.t0<G.t0||a.t0===G.t0&&a.tid<G.tid)){G=null;V=null;store.set('game',null);await this.room.presence({t:null});this.last=null;this.enter(a.tid);return}}
+    if(G?.net){await this.hostSide();return}
+    if(this.join){await this.guestSide();return}
+    if(this.rolle==='gast'){const a=this.offen()[0];if(a){this.rolle=null;this.last=null;this.full=false;this.enter(a.presence.t.v.tid);return}}
+    render()},
   async hostSide(){let ch=false;const here=(this.room.peers()).filter(p=>!p.sameTab&&p.presence.j?.to===G.tid);
     for(const p of here){const j=p.presence.j;if(typeof j.rid!=='string'||typeof j.pk!=='string')continue;
       let i=G.pl.findIndex(q=>q.rid===j.rid);
@@ -124,6 +134,7 @@ const Net={room:null,state:'wait',kp:null,pk:null,keys:{},join:null,seq:0,busy:f
     G?.pl.forEach(q=>{if(q.k==='net'&&!q.off&&!here.some(p=>p.presence.j.rid===q.rid)){if(G.ph==='lobby'){delete q.rid;q.k='open';q.name=''}else q.off=true;ch=true}});
     if(ch&&G)changed()},
   async guestSide(){const p=this.tables().find(p=>p.presence.t.v.tid===this.join.tid);
+    if(!p&&(!V||V.ph==='lobby')){const a=this.offen()[0];if(a){this.last=null;this.enter(a.presence.t.v.tid);return}}
     if(!p){if(!this.gone)this.gone=Date.now();setTimeout(()=>render(),4000);render();return}this.gone=0;
     const t=p.presence.t;this.host=t;const s=JSON.stringify([t.v.key,t.x,t.v.pl,t.v.rdy]);if(s===this.last){return}this.last=s;
     let me=-1,x={};for(const i in t.x)try{x=await this.dec(t.pk,t.x[i]);me=+i;break}catch(e){}
@@ -140,30 +151,37 @@ const gname=a=>a.g===5?`Null${a.ouv?' ouvert':''}${a.hand?' Hand':''}`:`${GN[a.g
 const seg=(k,arr)=>`<div class="seg">${arr.map(([v,l])=>`<button class="b" id="s-${k}-${v}" data-set="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${set[k]===v}">${l}</button>`).join('')}</div>`;
 const pick=(k,cur,lab)=>`<div class="pick" role="group" aria-label="${lab}">${AV.map((a,i)=>`<button id="p-${k}-${i}" data-pick="${k}" data-v="${i}" aria-pressed="${cur===i}">${img(i,'')}${a.name}</button>`).join('')}</div>`;
 function fixOpp(){const used=[set.av];for(let i=0;i<set.n-1;i++){if(used.includes(set.opp[i])||set.opp[i]==null)set.opp[i]=[0,1,2,3].find(a=>!used.includes(a)&&!set.opp.slice(i+1,set.n-1).includes(a))??[0,1,2,3].find(a=>!used.includes(a));used.push(set.opp[i])}}
-function startHTML(){fixOpp();const solo=set.mode==='solo',old=store.get('game'),tabs=Net.tables();
+function startHTML(){fixOpp();const solo=set.mode==='solo',old=store.get('game'),leiter=!solo&&Net.rolle==='leiter';
   set.more=Math.min(set.more,set.n-1);
-  return `<header><h1>Skat am Stammtisch</h1><div class="fan">${[31,23,15,7].map((c,i)=>card(c,'','','div',`transform:rotate(${i*11-16}deg)`)).join('')}</div></header>
-<div class="cols"><section><h2>Das bist du</h2><label class="f"><span>Dein Name</span><input type="text" id="name" maxlength="14" autocomplete="off" placeholder="Wie heißt du?" value="${esc(set.name)}"></label>
-<div class="f"><span>Dein Avatar</span>${pick('me',set.av,'Dein Avatar')}</div>
-<div class="f"><span>Kartenblatt</span>${seg('deck',[['fr2','Französisch'],['de','Deutsch']])}</div>
-<div class="f"><span>Tempo</span>${seg('speed',[[1500,'Gemütlich'],[900,'Normal'],[400,'Schnell']])}</div></section>
-<section>${old?.D&&old.ph!=='over'?`<button class="b p" data-a="resume" id="resume">Angefangene Partie fortsetzen (Spiel ${+old.no})</button>`:''}
-${seg('mode',[['solo','Allein gegen die App'],['net','Mit der Familie']])}
-${solo?'':`<h2>Offene Tische</h2><div class="tables">${Net.state!=='ok'?`<p class="note">${Net.state==='wait'?'Verbindung wird aufgebaut …':'Hier ist keine Live-Verbindung möglich. Allein spielen geht trotzdem.'}</p>`:tabs.length?tabs.map(p=>{const v=safeV(p.presence.t.v),fr=v.pl.filter(q=>q[2]==='o').length;return `<div class="tb">${img(v.pl[0][1],'av','width:48px')}<div><b>Tisch von ${esc(v.pl[0][0])}</b><br>${v.ph==='lobby'?fr?`${fr===1?'1 Platz':fr+' Plätze'} frei`:'voll':'Partie läuft'}</div>${v.ph==='lobby'&&fr?`<button class="b p" data-join="${esc(v.tid)}">Mitspielen</button>`:''}</div>`}).join(''):`<p class="note">${Net.conn?'Gerade ist kein Tisch offen. Eröffne einen, dann sieht ihn deine Familie sofort.':'Verbindung wird aufgebaut …'}</p>`}</div><div class="fam"><b>Euer Familiencode: ${SkatRaum.code}</b><p class="note">Alle mit diesem Code finden sich von selbst. Der Einladungslink enthält ihn schon.</p><div class="seg"><button class="b" data-a="einladen" id="einladen">Einladung teilen</button><button class="b" data-a="code" id="code">Anderen Code eingeben</button></div><p class="note" id="geteilt" role="status"></p></div><h2>Eigenen Tisch eröffnen</h2>`}
+  const tisch=`<div class="f"><span>Kartenblatt${solo?'':' für alle'}</span>${seg('deck',[['fr2','Französisch'],['de','Deutsch']])}</div>
 <div class="f"><span>Spieler am Tisch</span>${seg('n',[[3,'Drei'],[4,'Vier (Geber setzt aus)']])}</div>
 ${solo?'':`<div class="f"><span>Weitere Menschen</span>${seg('more',[1,2,3].filter(i=>i<set.n).map(i=>[i,String(i)]))}</div>`}
 ${solo||set.more<set.n-1?`<div class="f"><span>${solo?'Stärke der Gegner':set.n-1-set.more===1?'Einen Platz übernimmt der Computer. Wie stark soll er spielen?':`${set.n-1-set.more} Plätze übernimmt der Computer. Wie stark soll er spielen?`}</span>${seg('level',LN.map((l,i)=>[i,l]))}</div>`:''}
 <div class="f"><span>Länge</span>${seg('rounds',[[1,'1 Runde'],[3,'3 Runden'],[12,`Serie, ${12*set.n} Spiele`],[0,'Ohne Ende']])}</div>
-${solo?`<div class="f"><span>Deine Gegner</span><div class="opp">${Array.from({length:set.n-1},(_,i)=>`<div class="row"><b>Gegner ${i+1}</b>${pick(i,set.opp[i],'Gegner '+(i+1))}</div>`).join('')}</div></div>`:''}
-<button class="b p" id="go" data-a="${solo?'solo':'open'}" ${!solo&&Net.state!=='ok'?'disabled':''}>${solo?'Karten geben':'Tisch eröffnen'}</button></section></div>
+<div class="f"><span>Tempo</span>${seg('speed',[[1500,'Gemütlich'],[900,'Normal'],[400,'Schnell']])}</div>`;
+  return `<header><h1>Skat am Stammtisch</h1><div class="fan">${[31,23,15,7].map((c,i)=>card(c,'','','div',`transform:rotate(${i*11-16}deg)`)).join('')}</div></header>
+<div class="cols"><section><h2>Das bist du</h2><label class="f"><span>Dein Name</span><input type="text" id="name" maxlength="14" autocomplete="off" placeholder="Wie heißt du?" value="${esc(set.name)}"></label>
+<div class="f"><span>Dein Avatar</span>${pick('me',set.av,'Dein Avatar')}</div></section>
+<section>${old?.D&&old.ph!=='over'&&(solo||old.net)?`<button class="b ${solo?'p':''}" data-a="resume" id="resume">Angefangene Partie fortsetzen (Spiel ${+old.no})</button>`:''}
+${seg('mode',[['solo','Allein gegen die App'],['net','Mit der Familie']])}
+${solo?`${tisch}<div class="f"><span>Deine Gegner</span><div class="opp">${Array.from({length:set.n-1},(_,i)=>`<div class="row"><b>Gegner ${i+1}</b>${pick(i,set.opp[i],'Gegner '+(i+1))}</div>`).join('')}</div></div><button class="b p" id="go" data-a="solo">Karten geben</button>`:famHTML(tisch,leiter)}</section></div>
 ${SkatRaum.installiert?'':`<p class="note" style="margin-top:26px"><b>Als App auf den Startbildschirm:</b> ${SkatRaum.ios?'In Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“.':SkatRaum.installieren?'<button class="b" data-a="installieren" id="installieren">Jetzt installieren</button>':'Im Browsermenü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.'}</p>`}
-<p class="note" style="margin-top:26px">© 2026 Michael Behrmann. Nur für private, nicht kommerzielle Nutzung durch eingeladene Mitspieler. <a style="color:inherit" href="LICENSE" target="_blank" rel="noopener">Lizenz</a>. „Mit der Familie“ vermittelt der Dienst PeerJS die Verbindung, danach sind die Geräte direkt oder über dessen Weiterleitung verbunden.</p>
+<p class="note" style="margin-top:26px">© 2026 Michael Behrmann. Nur für private, nicht kommerzielle Nutzung durch eingeladene Mitspieler. <a style="color:inherit" href="LICENSE" target="_blank" rel="noopener">Lizenz</a>. „Mit der Familie“ laufen die Nachrichten verschlüsselt über öffentliche Vermittlungsserver.</p>
 <p class="note" style="margin-top:14px">Avatare: „Lorelei“ von Lisa Wischofsky über DiceBear, frei nutzbar (CC0 1.0). Deutsches Blatt: XSkat von Gunter Gerhardt, als SVG von Luciano Montanaro, <a style="color:inherit" href="https://github.com/KDE/libkdegames/tree/master/src/carddecks/svg-xskat-german" target="_blank" rel="noopener">Quelle</a>, GPL ab Version 2. Französisches Blatt: gemeinfrei, über skaat-deck, Buchstaben angepasst.</p>`}
+function famHTML(tisch,leiter){
+  if(Net.state==='none')return '<p class="note">Dieser Browser kann keine Live-Verbindung aufbauen. Allein spielen geht trotzdem.</p>';
+  const an=Net.conn,leute=Net.leute(),tabs=Net.tables().map(p=>safeV(p.presence.t.v)),frei=v=>v.pl.filter(q=>q[2]==='o').length;
+  const kopf=`<div class="stat ${an?'an':''}" role="status"><i></i><div><b>${an?'Verbunden':'Verbindung wird aufgebaut …'}</b>${an?`<br>${leute.length?`Gerade da: ${leute.map(l=>esc(l[0])).join(', ')}`:'Sonst ist gerade niemand da.'}`:''}</div>${leute.map(l=>img(l[1],'av','width:40px')).join('')}</div>`;
+  const code=`<div class="fam"><b>Euer Familiencode: ${SkatRaum.code}</b><p class="note">Alle müssen denselben Code haben. Der Einladungslink enthält ihn schon.</p><div class="seg"><button class="b" data-a="einladen" id="einladen">Einladung teilen</button><button class="b" data-a="code" id="code">Anderen Code eingeben</button></div><p class="note" id="geteilt" role="status"></p></div>`;
+  if(tabs.length)return kopf+`<div class="tables">${tabs.map(v=>`<div class="tb">${img(v.pl[0][1],'av','width:52px')}<div><b>Tisch von ${esc(v.pl[0][0])}</b><br>${v.ph==='lobby'?frei(v)?`${frei(v)===1?'1 Platz':frei(v)+' Plätze'} frei`:'voll':'Partie läuft'}</div>${v.ph==='lobby'&&frei(v)||v.tid===set.last?`<button class="b p" data-join="${esc(v.tid)}">${v.ph==='lobby'?'Mitspielen':'Wieder einsteigen'}</button>`:''}</div>`).join('')}</div>`+code;
+  if(leiter)return kopf+`<h2>Du bist Spielleiter</h2><p class="note">Du legst die Einstellungen für alle fest.</p>${tisch}<button class="b p" id="go" data-a="open" ${an?'':'disabled'}>Tisch eröffnen</button><button class="b" data-a="rolle" data-v="" id="zurueck">Zurück</button>`;
+  if(Net.rolle==='gast')return kopf+`<div class="fam"><b>Du spielst mit</b><p class="note">Sobald der Spielleiter den Tisch eröffnet, sitzt du automatisch mit dran.</p><button class="b" data-a="rolle" data-v="" id="zurueck">Zurück</button></div>`+code;
+  return kopf+`<h2>Wer bist du heute?</h2><div class="wahl"><button class="b p" data-a="rolle" data-v="gast" id="r-gast">Ich spiele mit<small>Warten, bis der Spielleiter den Tisch eröffnet</small></button><button class="b" data-a="rolle" data-v="leiter" id="r-leiter">Ich bin Spielleiter<small>Blatt, Länge und Spielerzahl festlegen</small></button></div><p class="note">Nur einer ist Spielleiter, alle anderen spielen mit.</p>`+code}
 const nm=i=>V.me===i?'Du':esc(V.pl[i][0]);
 function lobbyHTML(){const host=!!G,open=V.pl.filter(p=>p[2]==='o').length;return `<div class="top"><div><b>Tisch von ${esc(V.pl[0][0])}</b></div><button data-a="quit">Verlassen</button></div>
 <div class="lob" style="display:grid;gap:18px;justify-items:center;margin:auto;padding:20px 0;text-align:center"><h2>${open?`Warte auf ${open===1?'einen Mitspieler':open+' Mitspieler'}`:'Alle sind da'}</h2>
-<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:18px">${V.pl.map((p,i)=>`<div class="seat" style="--ring:${RING[i]}">${p[2]==='o'?'<div class="av" style="width:104px;height:104px;background:var(--deep);border-style:dashed;display:grid;place-items:center">frei</div>':img(p[1],'av','width:104px')}<b>${p[2]==='o'?'&nbsp;':esc(p[0])}</b><span class="tag">${p[2]==='b'?'Computer, '+LN[V.lv]:p[2]==='o'?'offen':'Mensch'}</span></div>`).join('')}</div>
-${host?`<p class="note">Deine Mitspieler öffnen die App am eigenen Gerät und tippen bei deinem Tisch auf „Mitspielen“. Lass die App bei dir während der Partie offen.</p><button class="b" data-a="einladen">Einladung teilen</button><p class="note" id="geteilt" role="status"></p><button class="b p" data-a="begin">${open?'Freie Plätze mit Computern füllen und starten':'Karten geben'}</button>`:`<p class="note">${esc(V.pl[0][0])} startet die Partie.</p>`}</div>`}
+<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:18px">${V.pl.map((p,i)=>`<div class="seat" style="--ring:${RING[i]}">${p[2]==='o'?'<div class="av" style="width:104px;height:104px;background:var(--deep);border-style:dashed;display:grid;place-items:center">frei</div>':img(p[1],'av','width:104px')}<b>${p[2]==='o'?'&nbsp;':esc(p[0])}</b><span class="tag">${p[2]==='b'?'Computer, '+LN[V.lv]:p[2]==='o'?'offen':i?'spielt mit':'Spielleiter'}</span></div>`).join('')}</div>
+${host?`<p class="note">Du bist Spielleiter. Die anderen öffnen den Einladungslink und tippen auf „Ich spiele mit“, dann erscheinen sie hier. Lass die App bei dir während der Partie offen.</p><button class="b" data-a="einladen">Einladung teilen</button><p class="note" id="geteilt" role="status"></p>${open?'<button class="b" data-a="begin">Nicht warten: freie Plätze mit Computern füllen</button>':'<button class="b p" data-a="begin">Karten geben</button>'}`:`<p class="note">Du sitzt am Tisch. ${esc(V.pl[0][0])} ist Spielleiter und gibt gleich die Karten.</p>`}</div>`}
 function seat(p,cls=''){const i=V.act[p],P=V.pl[i],on=V.w===p,decl=V.d===p&&V.ph!=='bid',me=cls==='me';
   const role=['Vorhand','Mittelhand','Hinterhand'][p]+(V.dl===i?', gibt':'');
   const tags=`<b>${me&&V.me===i?'Du':esc(P[0])}</b>${decl?'<span class="tag d">Alleinspieler</span>':''}<span class="tag">${P[3]?'nicht verbunden':role}${V.nt&&decl?`, ${V.dt} ${V.dt===1?'Stich':'Stiche'}`:''}</span>`;
@@ -190,7 +208,7 @@ function gameHTML(){
 <div id="dock" aria-live="polite">${dock(mine,mp,h)}</div><div id="hand" class="${h.length>6?'zw':''}" style="--k:${Math.ceil((h.length-os.length)/2)}">${H}</div>`}
 // Ansage: groß in der Mitte, bis die erste Karte fällt; danach bleibt das Schild über dem Stich
 const gsym=g=>g<4?`<i class="gsy s${g}">${SYM[g]}</i>`:'';
-const announce=()=>`<div class="tick say1" role="status"><small>${nm(V.act[V.d])} ${V.me===V.act[V.d]?'spielst':'spielt'}</small><h2>${gsym(V.a.g)}${gname(V.a)}</h2><small>${V.a.g===5?'Kein Trumpf. Der Alleinspieler darf keinen Stich bekommen.':V.a.g===4?`Trumpf sind nur die vier ${set.deck==='de'?'Unter':'Buben'}.`:`Trumpf sind ${GN[V.a.g]} und alle ${set.deck==='de'?'Unter':'Buben'}.`} <span class="gz">Gereizt bis ${V.a.bid}.</span></small></div>`;
+const announce=()=>`<div class="tick say1" role="status"><small>${nm(V.act[V.d])} ${V.me===V.act[V.d]?'spielst':'spielt'}</small><h2>${gsym(V.a.g)}${gname(V.a)}</h2><small>${V.a.g===5?'Kein Trumpf. Der Alleinspieler darf keinen Stich bekommen.':V.a.g===4?`Trumpf sind nur die vier ${dkDe?'Unter':'Buben'}.`:`Trumpf sind ${GN[V.a.g]} und alle ${dkDe?'Unter':'Buben'}.`} <span class="gz">Gereizt bis ${V.a.bid}.</span></small></div>`;
 // Reizuhr: läuft in der Tischmitte durch die Reizwerte
 let tickAt=0;const tickVal=()=>V.ph!=='bid'?V.b[2]:V.b[4]===3?18:V.b[3]?V.b[2]:nextBid(V.b[2])||V.b[2];
 function ticker(){const v=tickVal(),i=BIDS.indexOf(v),mv=v!==tickAt&&v>18;tickAt=v;const [call,hear,,turn,st]=V.b,p=V.w;
@@ -260,9 +278,9 @@ const D_={
 <h3>Bedienen</h3><p>Die ausgespielte Farbe muss bedient werden. Karten, die nicht erlaubt sind, sperrt die App.</p>
 <p><a href="https://dskv.de/app/uploads/sites/18/2020/08/ISKO.pdf" target="_blank" rel="noopener">Internationale Skatordnung (PDF des Deutschen Skatverbands)</a></p>`))}};
 function render(){
-  if(set.mode==='net'||G?.net||Net.join)SkatRaum.start();
+  if(set.mode==='net'||G?.net||Net.join)SkatRaum.start();Net.da();
   if(V&&V.key+V.ph!==lastKey){lastKey=V.key+V.ph;sel=[];gs=null;opt={};handMode=false;tip=null;taken=[];if(V.ph==='end'||V.ph==='bid'&&V.act?.includes(V.me))ff=false}
-  setDeck();document.body.classList.toggle('de',set.deck==='de');const foc=document.activeElement?.id,inG=!!(V||Net.join);$('start').hidden=inG;$('game').hidden=!inG;
+  setDeck();document.body.classList.toggle('de',dkDe);const foc=document.activeElement?.id,inG=!!(V||Net.join);$('start').hidden=inG;$('game').hidden=!inG;
   if(!inG){const n=$('name'),pos=foc==='name'?n.selectionStart:null;$('start').innerHTML=startHTML();if(foc)$(foc)?.focus();if(pos!==null)$('name').setSelectionRange(pos,pos);return}
   if(!G&&Net.join&&(!V||(V.me<0&&V.ph!=='lobby')||(Net.gone&&Date.now()-Net.gone>3500))){$('game').innerHTML=`<div style="margin:auto;text-align:center;display:grid;gap:14px;justify-items:center"><h2>${Net.full?'Diese Partie läuft schon':V?'Verbindung zum Gastgeber unterbrochen':'Tisch wird gesucht …'}</h2><p class="note">${Net.full?'Ein freier Platz ist nicht mehr da.':'Es geht weiter, sobald der Gastgeber die Seite wieder offen hat.'}</p><button class="b" data-a="quit">Zum Menü</button></div>`;return}
   $('game').classList.toggle('drop',V.ph==='drop'&&!openSk().length||handMode);$('game').innerHTML=V.ph==='lobby'?lobbyHTML():gameHTML();if(foc)$(foc)?.focus()}
@@ -283,14 +301,15 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
   if(d.take){taken.push(+d.take);render();return}
   if(d.claim){$('dlg').close();act({k:'claim',no:V.no,kind:+d.claim});return}
   const a=d.a;if(!a)return;
+  if(a==='rolle'){Net.rolle=d.v||null;Net.peers();return}
   if(a==='einladen'){const u=SkatRaum.link(),ok=t=>{const e=$('geteilt');if(e)e.textContent=t};
     if(navigator.share)navigator.share({title:'Skat am Stammtisch',text:'Spiel mit uns Skat:',url:u}).catch(()=>{});
     else navigator.clipboard?.writeText(u).then(()=>ok('Link kopiert: '+u),()=>ok(u))??ok(u);return}
-  if(a==='code'){dlg('Familiencode eingeben','<p>Den Code siehst du bei den anderen unter „Mit der Familie“.</p><input type="text" id="neucode" maxlength="12" autocapitalize="characters" autocomplete="off" aria-label="Familiencode" style="background:#fff;color:#2b0a08;border-color:#2b0a08;margin:10px 0"><button class="b" data-a="codeok" id="codeok">Übernehmen</button><p id="codeinfo" role="status"></p>');$('neucode').focus();return}
+  if(a==='code'){dlg('Familiencode eingeben','<p>Den Code sehen die anderen unter „Mit der Familie“.</p><input type="text" id="neucode" maxlength="12" autocapitalize="characters" autocomplete="off" aria-label="Familiencode" style="background:#fff;color:#2b0a08;border-color:#2b0a08;margin:10px 0"><button class="b" data-a="codeok" id="codeok">Übernehmen</button><p id="codeinfo" role="status"></p>');$('neucode').focus();return}
   if(a==='codeok'){if(!SkatRaum.wechsel($('neucode').value))$('codeinfo').textContent='Der Code hat mindestens sechs Zeichen.';return}
   if(a==='installieren'){SkatRaum.installieren();return}
   if(a==='close')$('dlg').close();else if(D_[a])D_[a]();
-  else if(a==='solo'||a==='open'){newGame(a==='open');changed()}
+  else if(a==='solo'||a==='open'){if(a==='open'){Net.rolle=null;if(Net.tables().length){Net.peers();return}}newGame(a==='open');changed()}
   else if(a==='resume'){G=oldNames(store.get('game'));changed()}
   else if(a==='begin'){const used=G.pl.map(p=>p.k==='open'?-1:p.av);G.pl.forEach((p,i)=>{if(p.k==='open'){const f=[0,1,2,3].find(x=>!used.includes(x))??i;used.push(f);G.pl[i]=bot(i,f)}});newDeal();changed()}
   else if(a==='quit'){clearTimeout(timer);if(G){const net=G.net,ov=G.ph==='over'||G.ph==='lobby';G=null;V=null;if(ov)store.set('game',null);if(net)Net.close();render()}else Net.leave()}
@@ -306,7 +325,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.o){opt[t.dataset.o]=t.checked;if(t.checked&&V.ph==='hand'&&gs!==5){if(t.dataset.o==='ouv')opt.sa=opt.swa=true;if(t.dataset.o==='swa')opt.sa=true}if(!t.checked&&t.dataset.o==='sa')opt.swa=opt.ouv=false;if(!t.checked&&t.dataset.o==='swa')opt.ouv=false;render()}});
 $('dlg').addEventListener('close',()=>{if(hold){hold=false;loop()}});
-document.addEventListener('input',e=>{if(e.target.id==='name'){set.name=e.target.value;saveSet()}});
+document.addEventListener('input',e=>{if(e.target.id==='name'){set.name=e.target.value;saveSet();clearTimeout(Net.nt);Net.nt=setTimeout(()=>Net.da(),600)}});
 document.addEventListener('skat-neu',()=>{if(!V)render()});
 // Angefangene Partie nach Neuladen fortsetzen
 saveSet();const hot=window.claude?.hot;hot?.snapshot?.(()=>({run:!!G}));
