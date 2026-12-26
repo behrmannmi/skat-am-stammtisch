@@ -4,11 +4,12 @@ Skat für die Familie, im Browser und als App auf dem Startbildschirm. Allein ge
 
 ## Mitspielen
 
-1. Einladungslink öffnen. Er enthält den Familiencode.
-2. App auf den Startbildschirm legen: iPhone und iPad in Safari über „Teilen“ und „Zum Home-Bildschirm“, Android über „App installieren“.
-3. Einer tippt auf „Ich bin Spielleiter“, legt Blatt, Länge und Spielerzahl fest und eröffnet den Tisch. Alle anderen tippen auf „Ich spiele mit“ und sitzen dann automatisch am Tisch.
+1. App öffnen und „Tisch eröffnen“ antippen. Wer eröffnet, ist Spielleiter und legt Blatt, Länge und Tempo fest.
+2. Per WhatsApp einladen. Jeder Tisch hat einen eigenen Link.
+3. Wer den Link antippt, sitzt mit am Tisch.
+4. Der Spielleiter sieht, wer da ist, und entscheidet: zu zweit, zu dritt oder zu viert. Bei zwei Menschen übernimmt der Computer den dritten Platz.
 
-Der Familiencode steht nur im Link und auf den Geräten, nicht in diesem Repository.
+Auf den Startbildschirm: iPhone und iPad in Safari über „Teilen“ und „Zum Home-Bildschirm“, Android über „App installieren“.
 
 ## Was die App kann
 
@@ -24,10 +25,10 @@ Reine statische Seite ohne Server und ohne Build-Schritt.
 |---|---|
 | `spiel.js` | Regeln, Computergegner, Prüfung beim Hinwerfen |
 | `app.js` | Oberfläche und Spielleitung auf dem Gerät des Gastgebers |
-| `verbindung.js` | Familiencode und Live-Verbindung |
+| `verbindung.js` | Einladung und Live-Verbindung |
 | `sw.js` | Speichert die App für das Spielen ohne Internet |
 
-**Verbindung und Datenschutz:** Beim Spielen mit der Familie laufen die Nachrichten über öffentliche, kostenlose MQTT-Server (Eclipse, shiftr.io, EMQX, HiveMQ). Sie sind mit einem Schlüssel aus dem Familiencode verschlüsselt, Handkarten zusätzlich für den jeweiligen Spieler. Die Server sehen die IP-Adressen der Geräte, aber nicht die Inhalte. Eine Garantie, dass sie immer erreichbar sind, gibt es nicht; deshalb nutzt die App mehrere zugleich. Wer allein spielt, nutzt sie nicht. Namen, Einstellungen und Spielstände bleiben auf den Geräten der Mitspieler.
+**Verbindung und Datenschutz:** Beim Spielen mit der Familie laufen die Nachrichten über öffentliche, kostenlose MQTT-Server (Eclipse, shiftr.io, EMQX, HiveMQ). Sie sind mit einem Schlüssel aus dem Einladungslink verschlüsselt, Handkarten zusätzlich für den jeweiligen Spieler. Die Server sehen die IP-Adressen der Geräte, aber nicht die Inhalte. Eine Garantie, dass sie immer erreichbar sind, gibt es nicht; deshalb nutzt die App mehrere zugleich. Wer allein spielt, nutzt sie nicht. Namen, Einstellungen und Spielstände bleiben auf den Geräten der Mitspieler.
 
 ## Lizenz
 

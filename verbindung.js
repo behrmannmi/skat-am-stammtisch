@@ -1,20 +1,16 @@
 // Copyright (c) 2026 Michael Behrmann. Alle Rechte vorbehalten. Siehe LICENSE.
 // Live-Verbindung der Familienfassung.
-// Alle Geräte mit demselben Familiencode tauschen Nachrichten über öffentliche Vermittlungsserver (MQTT über WebSocket).
-// Jede Nachricht ist mit einem Schlüssel aus dem Familiencode verschlüsselt. Es laufen mehrere Server gleichzeitig,
+// Jeder Tisch hat einen eigenen Code, der im Einladungslink steckt. Alle Geräte an einem Tisch tauschen Nachrichten über öffentliche Vermittlungsserver (MQTT über WebSocket).
+// Jede Nachricht ist mit einem Schlüssel aus dem Tischcode verschlüsselt. Es laufen mehrere Server gleichzeitig,
 // damit der Ausfall eines Servers nicht stört.
 {
 const ZEICHEN='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',SERVER=window.SKAT_SERVER||['wss://mqtt.eclipseprojects.io/mqtt','wss://public.cloud.shiftr.io|public|public','wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
 const sauber=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
 const neu=()=>[...crypto.getRandomValues(new Uint8Array(10))].map(x=>ZEICHEN[x%32]).join('');
-const lies=()=>{try{return localStorage.getItem('skat.tisch')}catch{return null}};
-const alt=sauber(lies());let code=sauber(new URLSearchParams(location.search).get('tisch'));
-const ausLink=code.length>=6,eingeladen=ausLink&&code!==alt;
-if(!ausLink)code=alt||neu();
-try{localStorage.setItem('skat.tisch',code)}catch{}
-const link=()=>location.origin+location.pathname+'?tisch='+code;
-// Code in der Adresse halten: So behält ihn auch das Symbol auf dem iPhone-Startbildschirm
-if(location.protocol!=='file:')history.replaceState(null,'',link());
+// Einladung aus dem Link übernehmen und die Adresse wieder säubern, damit ein Symbol auf dem Startbildschirm neutral bleibt
+const ausLink=sauber(new URLSearchParams(location.search).get('tisch')),eingeladen=ausLink.length>=6?ausLink:null;
+if(location.protocol!=='file:'&&location.search)history.replaceState(null,'',location.origin+location.pathname);
+let code=null;const link=c=>location.origin+location.pathname+'?tisch='+(c||code);
 
 // ---------- Kleinster nötiger Teil von MQTT 3.1.1: verbinden, abonnieren, senden, empfangen ----------
 const TE=new TextEncoder(),TD=new TextDecoder();
@@ -37,6 +33,7 @@ class Leitung{
       else if(typ===3){const l=k[0]<<8|k[1];this.empfang(k.slice(2+l+(qos?2:0)))}}}
   sende(b){if(this.offen&&this.ws.readyState===1)this.ws.send(paket(0x30,[text(this.thema),b]))}
   puls(){if(!this.offen)return;if(Date.now()-this.gehoert>45000){const w=this.ws;this.offen=false;this.ws=null;try{w.close()}catch{}this.status();this.auf();return}this.ws.send(new Uint8Array([0xc0,0]))}
+  zu(){this.ende=true;clearTimeout(this.neu);this.offen=false;const w=this.ws;this.ws=null;try{w?.close()}catch{}}
   frisch(){this.warte=1000;if(!this.offen){try{const w=this.ws;this.ws=null;w?.close()}catch{}this.auf()}}
 }
 
@@ -48,7 +45,7 @@ const melde=()=>{if(geplant)return;geplant=true;setTimeout(()=>{geplant=false;co
 const lage=()=>{const x=leitungen.some(l=>l.offen);if(x!==verbunden){verbunden=x;status.forEach(f=>f(x))}};
 // Nacheinander verschlüsseln, damit die Reihenfolge stimmt
 let kette=Promise.resolve();
-const funk=m=>{if(!schluessel)return;const s=JSON.stringify({f:ich,...m});kette=kette.then(async()=>{const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},schluessel,TE.encode(s))),b=new Uint8Array(12+c.length);b.set(iv);b.set(c,12);leitungen.forEach(l=>l.sende(b))}).catch(()=>{})};
+const funk=m=>{if(!schluessel)return;const ziel=leitungen,s=JSON.stringify({f:ich,...m});kette=kette.then(async()=>{const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},schluessel,TE.encode(s))),b=new Uint8Array(12+c.length);b.set(iv);b.set(c,12);ziel.forEach(l=>l.sende(b))}).catch(()=>{})};
 const ganz=x=>funk({n:nr,p:meins,...x});
 async function hoere(b){if(b.length<30||b.length>60000)return;let m;try{m=JSON.parse(TD.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},schluessel,b.slice(12))))}catch{return}
   const k=m.f;if(typeof k!=='string'||k===ich||k.length>20)return;
@@ -58,13 +55,15 @@ async function hoere(b){if(b.length<30||b.length>60000)return;let m;try{m=JSON.p
   if(m.p&&typeof m.p==='object'){if(m.n>a.n){a.n=m.n;a.p=m.p;melde()}if(m.hallo&&a.gruss!==m.hallo){a.gruss=m.hallo;ganz()}}
   else if(Number.isFinite(m.n)&&m.n>a.n&&Date.now()-(a.frage||0)>1500){a.frage=Date.now();funk({will:k})}}
 const hallo=()=>ganz({hallo:Date.now()});
-async function start(){if(an)return;an=true;
+let puls=[];
+function stopp(){if(!code)return;if(an)funk({weg:1});const alt=leitungen;leitungen=[];setTimeout(()=>alt.forEach(l=>l.zu()),300);puls.forEach(clearInterval);puls=[];an=false;code=null;andere.clear();lage();melde()}
+async function start(c){if(!c||c===code)return;stopp();code=c;const lauf=c;
   const roh=await crypto.subtle.importKey('raw',TE.encode('skat-stammtisch:'+code),'PBKDF2',false,['deriveKey','deriveBits']),salz=s=>({name:'PBKDF2',hash:'SHA-256',salt:TE.encode('skat-am-stammtisch-'+s),iterations:150000});
-  schluessel=await crypto.subtle.deriveKey(salz('inhalt'),roh,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  const neuerS=await crypto.subtle.deriveKey(salz('inhalt'),roh,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
   const t=[...new Uint8Array(await crypto.subtle.deriveBits(salz('thema'),roh,96))].map(x=>x.toString(16).padStart(2,'0')).join('');
-  leitungen=SERVER.map(u=>new Leitung(u,'skat-am-stammtisch/'+t,hoere,()=>{lage();hallo()}));
-  setInterval(()=>{funk({n:nr});const j=Date.now();andere.forEach((v,k)=>{if(j-v.t>TOT){andere.delete(k);melde()}})},4000);
-  setInterval(()=>leitungen.forEach(l=>l.puls()),20000)}
+  if(code!==lauf)return;schluessel=neuerS;an=true;leitungen=SERVER.map(u=>new Leitung(u,'skat-am-stammtisch/'+t,hoere,()=>{lage();hallo()}));
+  puls=[setInterval(()=>{funk({n:nr});const j=Date.now();andere.forEach((v,k)=>{if(j-v.t>TOT){andere.delete(k);melde()}})},4000),
+  setInterval(()=>leitungen.forEach(l=>l.puls()),20000)]}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&an){const j=Date.now();andere.forEach(v=>v.t=Math.max(v.t,j-TOT+9000));leitungen.forEach(l=>l.frisch());hallo()}});
 addEventListener('online',()=>leitungen.forEach(l=>l.frisch()));
 addEventListener('pagehide',()=>{if(an)funk({weg:1})});
@@ -73,15 +72,13 @@ addEventListener('pageshow',e=>{if(e.persisted&&an){leitungen.forEach(l=>l.frisc
 const raum={peers:alle,connected:()=>verbunden,onPeers(f){hoerer.add(f);melde();return()=>hoerer.delete(f)},onConnection(f){status.add(f);setTimeout(()=>f(verbunden));return()=>status.delete(f)},
   async presence(x){const vor=JSON.stringify(meins),n={...meins};for(const k in x)if(x[k]===null)delete n[k];else n[k]=JSON.parse(JSON.stringify(x[k]));if(JSON.stringify(n)===vor)return;meins=n;nr++;ganz();melde()}};
 const geht=!!(window.WebSocket&&crypto.subtle);
-window.SkatRaum={raum,eingeladen,get code(){return code},link,start,get server(){return leitungen.map(l=>[l.url.replace('wss://','').split(/[:/]/)[0],l.offen,l.grund||''])},
-  wechsel(s){const c=sauber(s);if(c.length<6)return false;location.href=location.pathname+'?tisch='+c;return true}};
+window.SkatRaum={raum,eingeladen,neu,link,start,stopp,sauber,get code(){return code},get server(){return leitungen.map(l=>[l.url.replace('wss://','').split(/[:/]/)[0],l.offen,l.grund||''])}};
 window.claude={use:async n=>n==='room'&&geht?raum:null};
 
 // Bildschirm während einer Partie anlassen, sonst reißt die Verbindung ab
 let wach=null;const wachbleiben=async()=>{try{if(document.visibilityState==='visible'&&window.SKAT?.V&&(!wach||wach.released))wach=await navigator.wakeLock?.request('screen')}catch{}};
 document.addEventListener('click',wachbleiben);document.addEventListener('visibilitychange',wachbleiben);
 
-// Startbildschirm: iPhone und iPad merken sich die Adresse samt Familiencode, alle anderen nutzen das Manifest
 const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 SkatRaum.ios=ios;SkatRaum.installiert=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!ios){const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.append(l)}
