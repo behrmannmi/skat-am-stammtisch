@@ -1,5 +1,5 @@
 // Speichert die App auf dem Gerät: Allein spielen geht auch ohne Internet. Mit Internet kommt immer die neueste Fassung.
-const LAGER='skat-11',TEILE=['./','stil.css?v=11','spiel.js?v=11','app.js?v=11','avatare.js?v=11','verbindung.js?v=11','manifest.webmanifest','bilder/deck-fr2.webp','bilder/deck-de.webp','bilder/suits-de.webp','bilder/tisch.webp','bilder/stube.webp','bilder/icon-192.png','schrift/alegreya-sans-400.woff2','schrift/alegreya-sans-700.woff2','schrift/alegreya-sans-800.woff2'];
+const LAGER='skat-12',TEILE=['./','stil.css?v=12','spiel.js?v=12','app.js?v=12','avatare.js?v=12','verbindung.js?v=12','manifest.webmanifest','bilder/deck-fr2.webp','bilder/deck-de.webp','bilder/suits-de.webp','bilder/tisch.webp','bilder/stube.webp','bilder/whisky.webp','bilder/zigarre.webp','bilder/noten.webp','bilder/icon-192.png','schrift/alegreya-sans-400.woff2','schrift/alegreya-sans-700.woff2','schrift/alegreya-sans-800.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(LAGER).then(c=>c.addAll(TEILE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==LAGER).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;

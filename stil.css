@@ -254,3 +254,31 @@ dialog .gsy{display:inline-block;background:#fffdf7;border-radius:5px;padding:0 
 @media(orientation:landscape) and (max-height:540px){.top button{min-height:30px;padding:2px 11px}.res{border-width:1px!important}.gs .b{border-radius:14px}.hk::after{width:32px;height:18px;background-size:auto}.hk::after{background:radial-gradient(circle at 9px 50%,#e8f0f4 0 6px,#0000 7px),#0a0f15}.hk[aria-pressed=true]::after{background:radial-gradient(circle at 23px 50%,#fff 0 6px,#0000 7px),linear-gradient(#1fa9ad,#35d0d2)}}
 #game:has(.lob)::after{display:none}.sitze .tag{background:none!important}
 #game:has(.sk) .me .say{display:none}@media(orientation:landscape) and (max-height:540px){.me .say{position:absolute;left:100%;top:22%;margin-left:6px}}
+
+/* ---------- Startseite und Warteraum: alles auf einen Blick ---------- */
+#start{min-height:100dvh;max-width:640px;display:flex;flex-direction:column;justify-content:space-evenly;gap:clamp(8px,1.7dvh,18px);padding:max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom))}
+#start header{margin:0;align-items:center}#start h1{font-size:clamp(25px,7.4vw,50px);white-space:nowrap}.fan .card{--cw:clamp(26px,7vw,46px)}
+#start section{display:grid;gap:clamp(8px,1.5dvh,16px);border:1px solid var(--rand);border-radius:26px;padding:clamp(10px,1.8dvh,20px) 12px;background:linear-gradient(165deg,#ffffff24,#ffffff0a 38%,#ffffff05 62%,#ffffff17),#18202bd9;box-shadow:inset 0 1px 1px #fff8,0 5px 0 #070a0f,0 18px 30px #0009}
+.ich .f{display:flex;align-items:center;gap:12px}.ich .f>span{margin:0;white-space:nowrap}.ich .pick{max-width:none;gap:10px}.ich .pick img{max-width:clamp(54px,11.5dvh,120px);margin:auto}
+.tabs .seg{display:grid;grid-template-columns:1fr 1fr}.tabs .b{padding-inline:6px}
+.kacheln{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;max-width:560px;margin:auto}
+.kach{display:grid;align-content:center;gap:1px;min-height:clamp(52px,8.4dvh,76px);padding:5px 6px;text-align:center;border-radius:18px;border:1px solid var(--rand);background:var(--glas),#1d2531;box-shadow:inset 0 1px 1px #fff7,0 3px 0 var(--taste),0 7px 11px #0007;line-height:1.15}
+.kach small{color:var(--mute);font-size:13px}.kach b{font-size:16px;color:#8df0ef;overflow-wrap:anywhere}.kach:active{transform:translateY(3px);box-shadow:inset 0 2px 4px #0008}
+.los2{display:flex;gap:10px}.los2 .b{flex:1;padding-inline:10px;line-height:1.1}.los2 .p{flex:1.5}.los2 small{display:block;font-weight:400;font-size:13px}
+#start footer{display:flex;justify-content:center;gap:8px 22px}#start footer button{min-height:36px;border:0;background:none;color:var(--mute);font-size:15px;text-decoration:underline;text-underline-offset:3px;padding:4px 8px}
+.wahl.aus .b{text-align:center}dialog .opp .pick{max-width:none}
+#game:has(.lob){min-height:0}.lob{gap:clamp(9px,1.7dvh,18px)!important;width:100%;padding:6px 4px!important}.lob .wa{min-height:50px;font-size:18px;padding:8px 20px}.lob .wahl .b{padding:9px 16px;font-size:18px}.lob .sitze .av{max-width:clamp(54px,12dvh,104px);margin:auto}
+@media(orientation:landscape) and (max-height:540px){#start{max-width:980px;display:grid;grid-template:auto 1fr auto/minmax(0,.8fr) minmax(0,1.3fr);gap:6px 12px;padding-block:6px}#start header{grid-column:1/-1}#start h1{font-size:26px}.fan .card{--cw:24px}.spiel{grid-row:2/4;grid-column:2;align-content:space-evenly}.ich{align-content:space-evenly}.ich .f{display:block}.ich .pick img{max-width:62px}.kach{min-height:46px}.gross{min-height:44px}
+.lob{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px!important;align-items:center}.lob h2{font-size:19px}.lob>*{grid-column:1}.lob>.wahl,.lob>.kacheln,.lob>.seg{grid-column:2}.lob>h2{grid-column:1/-1}.lob .sitze{grid-row:2/4}.lob>.wahl{grid-row:2}.lob>.kacheln{grid-row:3}.lob>.seg{grid-row:4}.lob .wahl .b{font-size:16px;padding:5px 12px}}
+/* Whisky, Zigarre, Geldbündel */
+#game{position:relative}.deko{pointer-events:none}.deko i{--g:104px;position:absolute;z-index:-1;width:var(--g);height:var(--g);bottom:calc(var(--hw,var(--cw))*var(--ar) + 30px);background:center/contain no-repeat}
+.d1{background-image:url(bilder/whisky.webp)!important}.d2{background-image:url(bilder/zigarre.webp)!important}.d3{background-image:url(bilder/noten.webp)!important}
+.ich .f>span{flex:none}.ich .f>input{flex:1;width:auto}dialog .opp .pick img{max-width:min(92px,15dvh);margin:auto}
+@media(orientation:landscape) and (max-height:540px){.ich .f>input{width:100%}.lob .sitze .seat{display:flex;flex-direction:column;align-items:center;text-align:center}.lob .sitze .av{width:62px;height:62px;max-width:none}dialog .opp{gap:4px}dialog .hd{margin-bottom:4px}}
+
+.d1{left:2px;--g:96px!important}.d2{right:4px;--g:108px!important}
+.d3{position:absolute;z-index:-1;width:var(--g);height:var(--g);--g:86px;left:calc(50% - 98px);bottom:-12px;background:center/contain no-repeat}
+.drop .deko,#game:has(.sk) .d3{display:none}
+@media(orientation:portrait) and (min-width:601px){.d1{--g:170px!important;left:12px}.d2{--g:190px!important;right:12px}.d3{--g:170px;left:calc(50% - 190px);bottom:-10px}}
+@media(orientation:landscape){.d1{--g:150px!important;left:5%}.d2{--g:170px!important;right:5%}.d3{--g:130px;left:24%;bottom:0}}
+@media(orientation:landscape) and (max-height:540px){.deko .d1,.deko .d2{bottom:calc(clamp(58px,23vh,104px)*1.32 + 8px)}.d1{--g:64px!important;left:auto;right:0}.d2{--g:78px!important;right:auto;left:43vw}.d3{--g:68px;left:30%;bottom:0}}
