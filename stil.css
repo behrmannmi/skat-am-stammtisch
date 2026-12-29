@@ -163,7 +163,7 @@ dialog::backdrop{background:#120305c4}
 #table{background:none;border-color:#0000}
 #game{isolation:isolate;overflow-x:clip;--hz:clamp(150px,21dvh,260px);--P:calc(100dvh - var(--hz))}
 #game::before{content:"";position:fixed;z-index:-1;left:-24vw;width:148vw;bottom:0;height:calc(var(--P)*1.879);transform-origin:50% 100%;transform:perspective(calc(var(--P)*2)) rotateX(35deg);
-background:radial-gradient(ellipse 62% 34% at 50% 34%,#ffdca82e,#0000),linear-gradient(#1a0a0480,#1a0a040d 12%,#1a0a0400 36%,#1a0a0473 57%,#1a0a04d9 72%,#150703f2),url(bilder/tisch.webp?v=14) 50% 0/max(100vw,560px) auto;box-shadow:0 0 0 3px #3a1c08,0 0 60px 20px #000c}
+background:radial-gradient(ellipse 62% 34% at 50% 34%,#ffdca82e,#0000),linear-gradient(#1a0a0480,#1a0a040d 12%,#1a0a0400 36%,#1a0a0473 57%,#1a0a04d9 72%,#150703f2),url(bilder/tisch.webp?v=15) 50% 0/max(100vw,640px) auto;box-shadow:0 0 0 3px #3a1c08,0 0 60px 20px #000c}
 #game::after{content:"";position:fixed;z-index:-2;left:0;right:0;top:0;height:calc(var(--hz) + 40px);background:linear-gradient(#14060499,#1406041a 40%,#14060400 70%,#140604d9),url(bilder/stube.webp) 50% 0/auto 100%}
 #game:has(.lob)::before{display:none}
 .seat .tag:not(.d),.me .tag{text-shadow:0 1px 3px #000}.seat b,.me b{text-shadow:0 1px 3px #000}.tag.d{box-shadow:0 2px 0 #94620a}
@@ -272,16 +272,16 @@ dialog .gsy{display:inline-block;background:#fffdf7;border-radius:5px;padding:0 
 .lob{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 16px!important;align-items:center}.lob h2{font-size:19px}.lob>*{grid-column:1}.lob>.wahl,.lob>.kacheln,.lob>.seg{grid-column:2}.lob>h2{grid-column:1/-1}.lob .sitze{grid-row:2/4}.lob>.wahl{grid-row:2}.lob>.kacheln{grid-row:3}.lob>.seg{grid-row:4}.lob .wahl .b{font-size:16px;padding:5px 12px}}
 /* Whisky, Zigarre, Geldbündel */
 #game{position:relative}.deko{pointer-events:none}.deko i{--g:104px;position:absolute;z-index:-1;width:var(--g);height:var(--g);bottom:calc(var(--hw,var(--cw))*var(--ar) + 30px);background:center/contain no-repeat}
-.d1{background-image:url(bilder/whisky.webp?v=13)!important}.d2{background-image:url(bilder/zigarre.webp?v=13)!important}.d3{background-image:url(bilder/noten.webp)!important}
+.d1{background-image:url(bilder/whisky.webp?v=15)!important}.d2{background-image:url(bilder/zigarre.webp?v=13)!important}.d3{background-image:url(bilder/noten.webp)!important}
 .ich .f>span{flex:none}.ich .f>input{flex:1;width:auto}dialog .opp .pick img{max-width:min(92px,15dvh);margin:auto}
 @media(orientation:landscape) and (max-height:540px){.ich .f>input{width:100%}.lob .sitze .seat{display:flex;flex-direction:column;align-items:center;text-align:center}.lob .sitze .av{width:62px;height:62px;max-width:none}dialog .opp{gap:4px}dialog .hd{margin-bottom:4px}}
 
 .d1{left:2px;--g:96px!important}.d2{right:4px;--g:108px!important}
 .d3{position:absolute;z-index:-1;width:var(--g);height:var(--g);--g:86px;left:calc(50% - 98px);bottom:-12px;background:center/contain no-repeat}
 .drop .deko,#game:has(.sk) .d3{display:none}
-@media(orientation:portrait) and (min-width:601px){.d1{--g:170px!important;left:12px}.d2{--g:190px!important;right:12px}.d3{--g:170px;left:calc(50% - 190px);bottom:-10px}}
-@media(orientation:landscape){.d1{--g:150px!important;left:5%}.d2{--g:170px!important;right:5%}.d3{--g:130px;left:24%;bottom:0}}
-@media(orientation:landscape) and (max-height:540px){.deko .d1,.deko .d2{bottom:calc(clamp(58px,23vh,104px)*1.32 + 8px)}.d1{--g:64px!important;left:auto;right:0}.d2{--g:78px!important;right:auto;left:43vw}.d3{--g:68px;left:30%;bottom:0}}
+@media(orientation:portrait) and (min-width:601px){.d1{--g:150px!important;left:12px;margin-bottom:-14px}.d2{--g:190px!important;right:12px}.d3{--g:170px;left:calc(50% - 190px);bottom:-10px}}
+@media(orientation:landscape){.d1{--g:128px!important;left:5%;margin-bottom:-12px}.d2{--g:170px!important;right:5%}.d3{--g:130px;left:24%;bottom:0}}
+@media(orientation:landscape) and (max-height:540px){.deko .d1,.deko .d2{bottom:calc(clamp(58px,23vh,104px)*1.32 + 8px)}.d1{--g:64px!important;margin-bottom:0;left:auto;right:0}.d2{--g:78px!important;right:auto;left:43vw}.d3{--g:68px;left:30%;bottom:0}}
 /* Rauch über der Glut */
 .d2::after{content:"";position:absolute;left:-13%;bottom:62%;width:46%;height:112%;background:url(bilder/rauch.webp) 50% 100%/100% 100% no-repeat;transform-origin:50% 100%;opacity:.55;animation:rauch 7s ease-in-out infinite alternate}
 @keyframes rauch{0%{transform:scaleX(.8) skewX(-5deg);opacity:.6}50%{opacity:.38}100%{transform:scaleX(1.15) scaleY(1.06) skewX(6deg);opacity:.55}}
