@@ -207,7 +207,7 @@ function seat(p,cls=''){const i=V.act[p],P=V.pl[i],on=V.w===p,decl=V.d===p&&V.ph
   const tags=`<b>${me&&V.me===i?'Du':esc(P[0])}</b>${decl?'<span class="tag d">Alleinspieler</span>':''}<span class="tag">${P[3]?'nicht verbunden':role}${V.nt&&decl?`, ${V.dt} ${V.dt===1?'Stich':'Stiche'}`:''}</span>`;
   const say=V.say?.[p]?`<span class="say">${esc(V.say[p])}</span>`:'';
   return me?`<div class="me ${on?'on':''}" style="--ring:${RING[i]}">${img(P[1])}<div>${say}${tags}</div></div>`
-   :`<div class="seat ${on?'on':''}" style="--ring:${RING[i]}">${img(P[1])}${tags}<div class="backs" aria-label="${V.cnt[p]} Karten">${'<i></i>'.repeat(V.cnt[p])}</div>${say}</div>`}
+   :`<div class="seat ${on?'on':''}" style="--ring:${RING[i]}">${img(P[1])}${tags}<div class="backs" aria-label="${V.cnt[p]} Karten">${Array.from({length:V.cnt[p]},(_,k)=>`<i style="--b:${k-(V.cnt[p]-1)/2}"></i>`).join('')}</div>${say}</div>`}
 function gameHTML(){
   const mp=V.act.indexOf(V.me),base=mp<0?0:mp,L=(base+1)%3,R=(base+2)%3,mine=mp>=0&&V.w===mp,h=V.x.h||[];
   const rel=p=>(p-base+3)%3,tk=V.t?V.t.join():'',fresh=tk!==lastT;lastT=tk;
@@ -218,14 +218,16 @@ function gameHTML(){
   const fresh0=V.a&&V.ph==='play'&&!V.nt&&!V.t.length;if(fresh0)mid='';
   const tick=fresh0?announce():!V.a&&(V.ph==='bid'||V.ph==='hand')?ticker():'';
   const g=V.a?V.a.g:V.ph==='drop'||handMode?gs:null,LG=V.ph==='play'&&mine?legal(h,V.t,V.a.g):[];
-  const H=mp<0?'':sortH(h.filter(c=>!os.includes(c)),g).map(c=>{const dr=V.ph==='drop'&&mine&&!os.length,ok=LG.includes(c),dis=!(ok||dr);
-    return `<div>${card(c,`${sel.includes(c)?'up':''} ${set.hilf&&rat?.k===ratKey()&&rat.c===c?'gutk':''} ${V.ph==='play'&&mine&&!ok?'no':''} ${V.ph==='drop'&&mine&&V.x.sk?.includes(c)&&!sel.includes(c)?'nu':''}`,`data-c="${c}" id="c${c}" ${dis?'disabled':''} ${dr?`aria-pressed="${sel.includes(c)}"`:''}`,'button')}</div>`}).join('');
+  const H=mp<0?'':sortH(h.filter(c=>!os.includes(c)),g).map((c,k,H)=>{const dr=V.ph==='drop'&&mine&&!os.length,ok=LG.includes(c),dis=!(ok||dr);
+    return `<div style="--b:${k-(H.length-1)/2}">${card(c,`${sel.includes(c)?'up':''} ${set.hilf&&rat?.k===ratKey()&&rat.c===c?'gutk':''} ${V.ph==='play'&&mine&&!ok?'no':''} ${V.ph==='drop'&&mine&&V.x.sk?.includes(c)&&!sel.includes(c)?'nu':''}`,`data-c="${c}" id="c${c}" ${dis?'disabled':''} ${dr?`aria-pressed="${sel.includes(c)}"`:''}`,'button')}</div>`}).join('');
   const top=`<div class="top"><div>${V.rd?`${V.no}/${V.rd*V.n}`:`Spiel ${V.no}`}</div>${V.lt?'<button data-a="last">Letzter Stich</button>':''}<button data-a="list">Liste</button><button data-a="rules">Regeln</button><button data-a="${G?.net?'tischmenu':'quit'}">Menü</button></div>`;
   const off=V.pl.findIndex((p,i)=>p[3]&&p[2]==='n');
   if(V.ph==='end'||V.ph==='over')return top+(V.ph==='end'?resHTML()+(G?.net&&off>0?`<div id="dock"><button class="b" data-a="sub" data-v="${off}">Computer für ${esc(V.pl[off][0])} einsetzen</button></div>`:''):overHTML());
   return top+`
-<div id="table">${seat(L)}<div id="mid">${mid}</div>${seat(R)}${tick}${seat(base,'me')}${mp>=0?`<button class="hk" data-a="hilfe" id="hilfe" aria-pressed="${!!set.hilf}">Hilfe</button>`:''}${V.oh&&V.d!==mp?`<div class="ouv">${sortH(V.oh,V.a.g).map(c=>card(c)).join('')}</div>`:''}</div>
-<div id="dock" aria-live="polite">${hilfZeile()}${dock(mine,mp,h)}</div><div id="hand" class="${h.length>6?'zw':''}" style="--k:${Math.ceil((h.length-os.length)/2)}">${H}</div>`}
+<div id="table">${seat(L)}<div id="mid">${mid}</div>${seat(R)}${tick}${seat(base,'me')}${mp>=0?`<button class="hk" data-a="hilfe" id="hilfe" aria-pressed="${!!set.hilf}">Hilfe</button>`:''}${stiche(mp)}${V.oh&&V.d!==mp?`<div class="ouv">${sortH(V.oh,V.a.g).map(c=>card(c)).join('')}</div>`:''}</div>
+<div id="dock" aria-live="polite">${hilfZeile()}${dock(mine,mp,h).replace(/<p>(.*?)<\/p>/gs,(m,t)=>t?`<p><span>${t}</span></p>`:'')}</div><div id="hand" class="${h.length>10?'zw':''}" style="--k:${Math.ceil((h.length-os.length)/2)}">${H}</div>`}
+// Gewonnene Stiche der eigenen Partei als Stapel auf dem Tisch
+const stiche=mp=>{const n=!V.a||mp<0?0:V.d===mp?V.dt:V.nt-V.dt;return n>0?`<div class="stapel" style="--n:${n}"><i></i><span>${n} ${n===1?'Stich':'Stiche'}</span></div>`:''};
 // Ansage: groß in der Mitte, bis die erste Karte fällt; danach bleibt das Schild über dem Stich
 const gsym=g=>g<4?`<i class="gsy s${g}">${SYM[g]}</i>`:'';
 const announce=()=>`<div class="tick say1" role="status"><small>${nm(V.act[V.d])} ${V.me===V.act[V.d]?'spielst':'spielt'}</small><h2>${gsym(V.a.g)}${gname(V.a)}</h2><small>${V.a.g===5?'Kein Trumpf. Der Alleinspieler darf keinen Stich bekommen.':V.a.g===4?`Trumpf sind nur die vier ${dkDe?'Unter':'Buben'}.`:`Trumpf sind ${GN[V.a.g]} und alle ${dkDe?'Unter':'Buben'}.`} <span class="gz">Gereizt bis ${V.a.bid}.</span></small></div>`;
@@ -378,7 +380,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
   if(a==='platz'){if(!clean(set.name)){const e=$('name');e.focus();e.scrollIntoView({block:'center'});return}Net.warteName=false;Net.peers();return}
   if(a==='absagen'){Net.einl=null;store.set('einl',null);render();return}
   if(a==='zurueck'){Net.lade(store.get('letzter').code);return}
-  if(a==='netz'){dlg('Verbindung',`<p>Eine funktionierende Leitung genügt.</p>${SkatRaum.server.map(([n,o,g])=>`<p><b>${esc(n)}</b>: ${o?'verbunden':'nicht verbunden'}${!o&&g?` (${esc(g)})`:''}</p>`).join('')}<p>Andere Geräte an diesem Tisch: ${Net.leute().length}. Fassung 10.</p>`);return}
+  if(a==='netz'){dlg('Verbindung',`<p>Eine funktionierende Leitung genügt.</p>${SkatRaum.server.map(([n,o,g])=>`<p><b>${esc(n)}</b>: ${o?'verbunden':'nicht verbunden'}${!o&&g?` (${esc(g)})`:''}</p>`).join('')}<p>Andere Geräte an diesem Tisch: ${Net.leute().length}. Fassung 11.</p>`);return}
   if(a==='einladen'){const u=SkatRaum.link(G?.code),ok=t=>{const e=$('geteilt');if(e)e.textContent=t};
     if(navigator.share)navigator.share({title:'Skat am Stammtisch',text:`${clean(set.name)||'Jemand'} lädt dich zum Skat ein:`,url:u}).catch(()=>{});
     else navigator.clipboard?.writeText(u).then(()=>ok('Link kopiert: '+u),()=>ok(u))??ok(u);return}
