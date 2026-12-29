@@ -1,6 +1,7 @@
-"""Zeichnet die beiden Manga-Avatare (Erna, Helga) und trägt sie in avatare.js ein. Eigene, frei erfundene Figuren.
-Aufruf: python3 quellen/manga-avatare-erzeugen.py avatare.js"""
-import json, sys
+"""Zeichnet die beiden Manga-Avatare (Erna, Helga) als SVG. Eigene, frei erfundene Figuren.
+Aufruf: python3 quellen/manga-avatare-erzeugen.py quellen/avatare
+Die App zeigt daraus gerechnete Bilder (bilder/avatar-*.webp, 360 Pixel), das baut sich schneller auf als SVG."""
+import sys
 
 T = '#17111a'
 
@@ -48,15 +49,9 @@ def figur(k, haar, glanz, tief, iris, glas1, glas2, grund, jacke, kragen, spiege
 
 
 NEU = {
-    2: figur('ma', '#7a4a34', '#d79a6c', '#3a2019', '#7a4a2a', '#e2202c', '#ff6a4a', ('#5a3a5e', '#1c1424'), '#2b2530', '#4a3f52'),
-    3: figur('mb', '#f0cf86', '#fff3cc', '#a8752f', '#2f7f8e', '#f08a1c', '#ffc24a', ('#2f6a78', '#0f2430'), '#5a1f32', '#efe6da', True),
+    'erna': figur('ma', '#7a4a34', '#d79a6c', '#3a2019', '#7a4a2a', '#e2202c', '#ff6a4a', ('#5a3a5e', '#1c1424'), '#2b2530', '#4a3f52'),
+    'helga': figur('mb', '#f0cf86', '#fff3cc', '#a8752f', '#2f7f8e', '#f08a1c', '#ffc24a', ('#2f6a78', '#0f2430'), '#5a1f32', '#efe6da', True),
 }
 if __name__ == '__main__':
-    text = open(sys.argv[1], encoding='utf-8').read()
-    kopf, rest = text.split('window.AVATARE=', 1)
-    liste = json.loads(rest.strip().rstrip(';'))
-    for i, svg in NEU.items():
-        liste[i]['svg'] = svg
-    kopf = ('// Avatare: die ersten beiden Lorelei von Lisa Wischofsky (CC0 1.0), erzeugt mit DiceBear; '
-            'die beiden Manga-Figuren sind eigene Zeichnungen (quellen/manga-avatare-erzeugen.py)\n')
-    open(sys.argv[1], 'w', encoding='utf-8').write(kopf + 'window.AVATARE=' + json.dumps(liste, ensure_ascii=False) + ';\n')
+    for name, svg in NEU.items():
+        open(f'{sys.argv[1]}/{name}.svg', 'w', encoding='utf-8').write(svg)

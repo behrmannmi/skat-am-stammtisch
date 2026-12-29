@@ -1,8 +1,13 @@
 // Copyright (c) 2026 Michael Behrmann. Alle Rechte vorbehalten. Siehe LICENSE.
 {
-const AV=window.AVATARE;['Karl','Heinz','Erna','Helga'].forEach((n,i)=>AV[i].name=n);
+const AV=window.AVATARE;
 const oldNames=g=>{g?.pl?.forEach(p=>{if(p.k==='bot'&&['Kenji','Ren','Yuki','Hana'].includes(p.name))p.name=AV[p.av].name});return g};
-AV.forEach(a=>a.src='data:image/svg+xml;utf8,'+encodeURIComponent(a.svg));
+// Bilder schon auf der Startseite holen und entpacken, damit der Tisch in einem Zug erscheint
+const lager={},hol=u=>lager[u]??=(()=>{const i=new Image();if(!u.includes('avatar'))i.fetchPriority='low';i.src=u;return {i,p:i.decode().catch(()=>{}).then(()=>lager[u].da=true)}})();
+const TISCH=AV.map(a=>a.src).concat(['tisch.webp?v=16','stube.webp','whisky.webp?v=15','zigarre.webp?v=13','noten.webp','rauch.webp'].map(b=>'bilder/'+b)),blatt=()=>`bilder/deck-${dkDe?'de':'fr2'}.webp?v=16`;
+let gezeigt=false;
+function zeigen(){if(gezeigt)return;const g=$('game'),alle=[...TISCH,blatt()].map(hol);if(alle.every(x=>x.da)){gezeigt=true;g.classList.remove('laedt');return}
+  if(g.classList.contains('laedt'))return;g.classList.add('laedt');const auf=()=>{gezeigt=true;g.classList.remove('laedt')};Promise.all(alle.map(x=>x.p)).then(auf);setTimeout(auf,4000)}
 const RING=['#ffc83d','#5cc8ff','#8be28b','#ff9ad0'],LN=['Leicht','Mittel','Schwer'];
 const DE=[0,1,2,3].map(i=>`<i class="su" style="--s:${i}"></i>`);
 let SYM,RN,GN,SU,RL;
@@ -153,7 +158,7 @@ function safeV(v){v=JSON.parse(JSON.stringify(v));v.pl=(v.pl||[]).slice(0,4).map
 
 // ---------- Anzeige ----------
 const card=(c,cls='',attr='',tag='div',st='')=>`<${tag} class="card ${cls}" ${attr} style="--r:${c&7};--s:${c>>3};${st}" ${tag==='div'?'role="img" ':''}aria-label="${SU[c>>3]} ${RL[c&7]}"></${tag}>`;
-const img=(a,cls='av',st='')=>`<img class="${cls}" src="${AV[a].src}" alt="${AV[a].name}" style="${st}">`;
+const img=(a,cls='av',st='')=>`<img class="${cls}" src="${AV[a].src}" alt="${AV[a].name}" style="${st}" decoding="sync">`;
 const sortH=(h,g)=>{const G2=g??4;const k=c=>g===5?(c>>3)*50+NRANK[c&7]:(FS[G2][c]===4?1000:[0,2,1,3][c>>3]*100)+ST[G2][c];return h.slice().sort((a,b)=>k(b)-k(a))};
 const gname=a=>a.g===5?`Null${a.ouv?' ouvert':''}${a.hand?' Hand':''}`:`${GN[a.g]}${a.ouv?' ouvert':a.hand?' Hand':''}${a.swa&&!a.ouv?', Schwarz angesagt':a.sa&&!a.ouv?', Schneider angesagt':''}`;
 const seg=(k,arr)=>`<div class="seg">${arr.map(([v,l])=>`<button class="b" id="s-${k}-${v}" data-set="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${set[k]===v}">${l}</button>`).join('')}</div>`;
@@ -302,10 +307,10 @@ const D_={
 function render(){
   {const c=Net.raumcode();c?SkatRaum.start(c):SkatRaum.stopp()}Net.da();
   if(V&&V.key+V.ph!==lastKey){lastKey=V.key+V.ph;sel=[];gs=null;opt={};handMode=false;tip=null;taken=[];if(V.ph==='end'||V.ph==='bid'&&V.act?.includes(V.me))ff=false}
-  setDeck();document.body.classList.toggle('de',dkDe);const foc=document.activeElement?.id,inG=!!(V||Net.join);$('start').hidden=inG;$('game').hidden=!inG;
+  setDeck();[...TISCH,blatt()].forEach(hol);document.body.classList.toggle('de',dkDe);const foc=document.activeElement?.id,inG=!!(V||Net.join);$('start').hidden=inG;$('game').hidden=!inG;
   if(!inG){const n=$('name'),pos=foc==='name'?n.selectionStart:null;$('start').innerHTML=startHTML();if(foc)$(foc)?.focus();if(pos!==null)$('name').setSelectionRange(pos,pos);return}
   if(!G&&Net.join&&(!V||(V.me<0&&V.ph!=='lobby')||(Net.gone&&Date.now()-Net.gone>3500))){$('game').innerHTML=`<div style="margin:auto;text-align:center;display:grid;gap:14px;justify-items:center"><h2>${Net.full?'Diese Partie läuft schon':V?'Verbindung zum Gastgeber unterbrochen':'Tisch wird gesucht …'}</h2><p class="note">${Net.full?'Ein freier Platz ist nicht mehr da.':'Es geht weiter, sobald der Gastgeber die Seite wieder offen hat.'}</p><button class="b" data-a="quit">Zum Menü</button></div>`;return}
-  $('game').classList.toggle('drop',V.ph==='drop'&&!openSk().length||handMode);$('game').innerHTML=V.ph==='lobby'?lobbyHTML():gameHTML();if(V.act)hilfe();if(foc)$(foc)?.focus()}
+  $('game').classList.toggle('drop',V.ph==='drop'&&!openSk().length||handMode);if(V.ph!=='lobby')zeigen();$('game').style.setProperty('--uhr',-(performance.now()/1000).toFixed(2)+'s');$('game').innerHTML=V.ph==='lobby'?lobbyHTML():gameHTML();if(V.act)hilfe();if(foc)$(foc)?.focus()}
 // ---------- Hilfe: jeder schaltet sie für sich ein. Sie nutzt nur, was der Spieler selbst wissen darf ----------
 let rat=null,reizRat=null;
 const ratKey=()=>V?`${V.tid}.${V.no}.${V.key}.${V.ph}.${V.act?openSk().length:0}`:'';

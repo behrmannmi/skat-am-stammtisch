@@ -83,5 +83,5 @@ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='Ma
 SkatRaum.ios=ios;SkatRaum.installiert=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!ios){const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.append(l)}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();SkatRaum.installieren=()=>e.prompt();document.dispatchEvent(new Event('skat-neu'))});
-if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&location.protocol==='https:')addEventListener('load',()=>setTimeout(()=>navigator.serviceWorker.register('sw.js').catch(()=>{}),2500));
 }

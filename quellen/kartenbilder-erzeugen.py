@@ -14,7 +14,7 @@ async def main():
   row={0:1,1:0,2:2,3:3};col=[7,6,5,2,1,4,0,3]
   for su in range(4):
     for r in range(8):s.paste(im.crop((round(col[r]*cw),round(row[su]*ch),round(col[r]*cw)+W,round(row[su]*ch)+H)),(r*W,su*H))
-  s.save('deck-de.webp',quality=86,method=6);print('de',H/W)
+  s.save('deck-de.webp',quality=72,method=6);print('de',H/W)
   p=await b.new_page(viewport={'width':150,'height':300},device_scale_factor=W/150);out=[]
   for f in SU:
     for r in RK:
@@ -46,7 +46,7 @@ async def main():
           for B in(bx,[W-bx[2],H-bx[3],W-bx[0],H-bx[1]]):o.paste(rec(o.crop(B),f),B[:2])
       else:o=rec(o,f)
     s4.paste(o,(i%8*W,i//8*H))
-  s.save('deck-fr2.webp',quality=86,method=6);s4.save('deck-fr4.webp',quality=86,method=6)
+  s.save('deck-fr2.webp',quality=72,method=6);s4.save('deck-fr4.webp',quality=86,method=6)
   ic=Image.new('RGBA',(256,64));p=await b.new_page(viewport={'width':64,'height':64})
   for i,n in enumerate(['bell','heart','leaf','acorn']):
     await p.set_content(f'<body style="margin:0;background:transparent">'+open(I+n+'.svg').read().split('?>')[-1]);

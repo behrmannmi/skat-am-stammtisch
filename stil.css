@@ -55,7 +55,7 @@ input[type=text]{width:100%;min-height:46px;border-radius:10px;border:1px solid 
 .midcol{display:grid;gap:6px;justify-items:center}
 .ouv{position:absolute;left:8px;right:8px;bottom:6px;display:flex;justify-content:center;--cw:52px}.ouv .card{margin-left:-6px}
 .card{width:var(--cw);height:calc(var(--cw)*var(--ar));background:var(--deck) calc(var(--r)*100%/7) calc(var(--s)*100%/3)/800% 400% #fffdf7;border-radius:calc(var(--cw)*.07);border:1px solid #0006;box-shadow:0 2px 5px #0006;position:relative;display:block;padding:0;flex:none;user-select:none}
-body{--deck:url(bilder/deck-fr2.webp);--ar:1.5}body.de{--deck:url(bilder/deck-de.webp);--ar:1.558}
+body{--deck:url(bilder/deck-fr2.webp?v=16);--ar:1.5}body.de{--deck:url(bilder/deck-de.webp?v=16);--ar:1.558}
 .s3,.s2{color:#15151a}.s1,.s0{color:#d0121f}
 .su{display:inline-block;width:1.25em;height:1.25em;vertical-align:-.25em;background:url(bilder/suits-de.webp) calc(var(--s)*100%/3) 0/400% 100%}
 .sk{display:grid;gap:14px;justify-items:center;--cw:clamp(84px,15vmin,130px)}.sk>div:last-child{display:flex;gap:14px}.sk .card,.gap{animation:in .22s ease-out}.sk .card:hover{box-shadow:0 0 0 4px var(--gold)}.gap{width:var(--cw);height:calc(var(--cw)*var(--ar));border:2px dashed #ffffff55;border-radius:8px}
@@ -163,7 +163,7 @@ dialog::backdrop{background:#120305c4}
 #table{background:none;border-color:#0000}
 #game{isolation:isolate;overflow-x:clip;--hz:clamp(150px,21dvh,260px);--P:calc(100dvh - var(--hz))}
 #game::before{content:"";position:fixed;z-index:-1;left:-24vw;width:148vw;bottom:0;height:calc(var(--P)*1.879);transform-origin:50% 100%;transform:perspective(calc(var(--P)*2)) rotateX(35deg);
-background:radial-gradient(ellipse 62% 34% at 50% 34%,#ffdca82e,#0000),linear-gradient(#1a0a0480,#1a0a040d 12%,#1a0a0400 36%,#1a0a0473 57%,#1a0a04d9 72%,#150703f2),url(bilder/tisch.webp?v=15) 50% 0/max(100vw,640px) auto;box-shadow:0 0 0 3px #3a1c08,0 0 60px 20px #000c}
+background:radial-gradient(ellipse 62% 34% at 50% 34%,#ffdca82e,#0000),linear-gradient(#1a0a0480,#1a0a040d 12%,#1a0a0400 36%,#1a0a0473 57%,#1a0a04d9 72%,#150703f2),url(bilder/tisch.webp?v=16) 50% 0/max(100vw,640px) auto;box-shadow:0 0 0 3px #3a1c08,0 0 60px 20px #000c}
 #game::after{content:"";position:fixed;z-index:-2;left:0;right:0;top:0;height:calc(var(--hz) + 40px);background:linear-gradient(#14060499,#1406041a 40%,#14060400 70%,#140604d9),url(bilder/stube.webp) 50% 0/auto 100%}
 #game:has(.lob)::before{display:none}
 .seat .tag:not(.d),.me .tag{text-shadow:0 1px 3px #000}.seat b,.me b{text-shadow:0 1px 3px #000}.tag.d{box-shadow:0 2px 0 #94620a}
@@ -283,6 +283,7 @@ dialog .gsy{display:inline-block;background:#fffdf7;border-radius:5px;padding:0 
 @media(orientation:landscape){.d1{--g:128px!important;left:5%;margin-bottom:-12px}.d2{--g:170px!important;right:5%}.d3{--g:130px;left:24%;bottom:0}}
 @media(orientation:landscape) and (max-height:540px){.deko .d1,.deko .d2{bottom:calc(clamp(58px,23vh,104px)*1.32 + 8px)}.d1{--g:64px!important;margin-bottom:0;left:auto;right:0}.d2{--g:78px!important;right:auto;left:43vw}.d3{--g:68px;left:30%;bottom:0}}
 /* Rauch über der Glut */
-.d2::after{content:"";position:absolute;left:-13%;bottom:62%;width:46%;height:112%;background:url(bilder/rauch.webp) 50% 100%/100% 100% no-repeat;transform-origin:50% 100%;opacity:.55;animation:rauch 7s ease-in-out infinite alternate}
+.d2::after{content:"";position:absolute;left:-13%;bottom:62%;width:46%;height:112%;background:url(bilder/rauch.webp) 50% 100%/100% 100% no-repeat;transform-origin:50% 100%;opacity:.55;animation:rauch 7s ease-in-out var(--uhr,0s) infinite alternate}
 @keyframes rauch{0%{transform:scaleX(.8) skewX(-5deg);opacity:.6}50%{opacity:.38}100%{transform:scaleX(1.15) scaleY(1.06) skewX(6deg);opacity:.55}}
-.d1{filter:drop-shadow(0 5px 5px #0007)}
+/* Der Tisch erscheint erst, wenn alle Bilder da sind */
+#game{transition:opacity .25s}#game.laedt{opacity:0;transition:none}

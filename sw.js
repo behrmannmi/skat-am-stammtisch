@@ -1,6 +1,13 @@
-// Speichert die App auf dem Gerät: Allein spielen geht auch ohne Internet. Mit Internet kommt immer die neueste Fassung.
-const LAGER='skat-15',TEILE=['./','stil.css?v=15','spiel.js?v=15','app.js?v=15','avatare.js?v=15','verbindung.js?v=15','manifest.webmanifest','bilder/deck-fr2.webp','bilder/deck-de.webp','bilder/suits-de.webp','bilder/tisch.webp?v=15','bilder/stube.webp','bilder/whisky.webp?v=15','bilder/zigarre.webp?v=13','bilder/rauch.webp','bilder/noten.webp','bilder/icon-192.png','schrift/alegreya-sans-400.woff2','schrift/alegreya-sans-700.woff2','schrift/alegreya-sans-800.woff2'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(LAGER).then(c=>c.addAll(TEILE)).then(()=>self.skipWaiting()))});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==LAGER).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+// Speichert die App auf dem Gerät: Sie startet sofort aus dem Speicher und allein spielen geht auch ohne Internet.
+// Wichtig: Wer eine Datei ändert, muss ihr hier und an der Stelle, die sie lädt, eine neue Nummer (?v=) geben und LAGER hochzählen.
+const LAGER='skat-16',SEITE=['./','manifest.webmanifest'],TEILE=['stil.css?v=16','spiel.js?v=16','app.js?v=16','avatare.js?v=16','verbindung.js?v=16','bilder/deck-fr2.webp?v=16','bilder/deck-de.webp?v=16','bilder/suits-de.webp','bilder/tisch.webp?v=16','bilder/stube.webp','bilder/whisky.webp?v=15','bilder/zigarre.webp?v=13','bilder/rauch.webp','bilder/noten.webp','bilder/avatar-karl.webp','bilder/avatar-heinz.webp','bilder/avatar-erna.webp','bilder/avatar-helga.webp','bilder/icon-48.png','schrift/alegreya-sans-400.woff2','schrift/alegreya-sans-700.woff2','schrift/alegreya-sans-800.woff2'];
+// Unveränderte Dateien aus der vorigen Fassung übernehmen, nur Neues laden
+self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(LAGER);
+  await Promise.all(TEILE.map(async t=>{const alt=await caches.match(t);return alt?c.put(t,alt):c.add(t)}));
+  await c.addAll(SEITE.map(s=>new Request(s,{cache:'reload'})));await self.skipWaiting()})()));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('skat-')&&x!==LAGER).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
-  e.respondWith(fetch(r.mode==='navigate'?new Request(r.url,{cache:'no-cache'}):r).then(a=>{if(a.ok){const k=a.clone();caches.open(LAGER).then(c=>c.put(r.mode==='navigate'?'./':r,k))}return a}).catch(()=>caches.match(r.mode==='navigate'?'./':r,{ignoreSearch:true})))});
+  // Die Seite selbst kommt frisch aus dem Netz, bei langsamem oder fehlendem Netz nach kurzer Zeit aus dem Speicher
+  if(r.mode==='navigate'){e.respondWith((async()=>{const da=await caches.match('./'),netz=fetch(new Request(r.url,{cache:'no-cache'}));if(!da)return netz;
+    netz.catch(()=>{});return Promise.race([netz.then(a=>a.ok?a:da,()=>da),new Promise(f=>setTimeout(f,700,da))])})());return}
+  e.respondWith(caches.match(r).then(da=>da||fetch(r).catch(()=>caches.match(r,{ignoreSearch:true}).then(x=>x||Response.error()))))});

@@ -34,4 +34,4 @@ for x in (85, 357, 601, 868, 1194, 1449, 1697, 1899):
     fuge = 1 / (1 + np.exp(np.clip((d - halb) / .8, -50, 50)))
     kante = np.exp(-np.clip(d - halb, 0, None) / 9)
     holz = holz * (1 - .42 * kante)[..., None] * (1 - .88 * fuge)[..., None]
-Image.fromarray((holz * 255).astype(np.uint8)).resize((1400, 1400), Image.LANCZOS).save(sys.argv[2], quality=74, method=6)
+Image.fromarray((holz * 255).astype(np.uint8)).resize((1152, 1152), Image.LANCZOS).save(sys.argv[2], quality=60, method=6)
