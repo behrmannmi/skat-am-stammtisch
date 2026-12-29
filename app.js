@@ -381,7 +381,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
   if(a==='platz'){if(!clean(set.name)){const e=$('name');e.focus();e.scrollIntoView({block:'center'});return}Net.warteName=false;Net.peers();return}
   if(a==='absagen'){Net.einl=null;store.set('einl',null);render();return}
   if(a==='zurueck'){Net.lade(store.get('letzter').code);return}
-  if(a==='netz'){dlg('Verbindung',`<p>Eine funktionierende Leitung genügt.</p>${SkatRaum.server.map(([n,o,g])=>`<p><b>${esc(n)}</b>: ${o?'verbunden':'nicht verbunden'}${!o&&g?` (${esc(g)})`:''}</p>`).join('')}<p>Andere Geräte an diesem Tisch: ${Net.leute().length}. Fassung 12.</p>`);return}
+  if(a==='netz'){dlg('Verbindung',`<p>Eine funktionierende Leitung genügt.</p>${SkatRaum.server.map(([n,o,g])=>`<p><b>${esc(n)}</b>: ${o?'verbunden':'nicht verbunden'}${!o&&g?` (${esc(g)})`:''}</p>`).join('')}<p>Andere Geräte an diesem Tisch: ${Net.leute().length}. Fassung 13.</p>`);return}
   if(a==='einladen'){const u=SkatRaum.link(G?.code),ok=t=>{const e=$('geteilt');if(e)e.textContent=t};
     if(navigator.share)navigator.share({title:'Skat am Stammtisch',text:`${clean(set.name)||'Jemand'} lädt dich zum Skat ein:`,url:u}).catch(()=>{});
     else navigator.clipboard?.writeText(u).then(()=>ok('Link kopiert: '+u),()=>ok(u))??ok(u);return}
