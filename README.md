@@ -17,6 +17,7 @@ Auf den Startbildschirm: iPhone und iPad in Safari über „Teilen“ und „Zum
 - Spielleiter kann den Tisch zurücksetzen, die Mitspieler behalten ihre Plätze
 - Hilfe-Knopf für jeden Spieler: Reizwerte ausrechnen, Spielempfehlung mit Begründung, Karten zählen
 - Computergegner in drei Stärken, Hinwerfen mit Prüfung
+- „Skat lernen“ mit Trainer Manfred: 8 Kapitel, 30 Lektionen mit festen Blättern, dazu Manfred als Helfer im normalen Spiel
 - Mau-Mau für zwei bis vier Spieler mit 13 wählbaren Hausregeln, etwa ob die 9 die 7 sticht oder Bube auf Bube erlaubt ist
 - Deutsches und französisches Blatt, Hoch- und Querformat
 
@@ -28,6 +29,7 @@ Reine statische Seite ohne Server und ohne Build-Schritt.
 |---|---|
 | `spiel.js` | Regeln, Computergegner, Prüfung beim Hinwerfen |
 | `maumau.js` | Mau-Mau: Regeln, Hausregeln, Computergegner, Anzeige |
+| `trainer.js` | Die 30 Lektionen von „Skat lernen“: Blätter, Fragen, Erklärungen; geprüft mit `node quellen/lektionen-pruefen.js` |
 | `app.js` | Oberfläche und Spielleitung auf dem Gerät des Gastgebers |
 | `verbindung.js` | Einladung und Live-Verbindung |
 | `sw.js` | Speichert die App für das Spielen ohne Internet |

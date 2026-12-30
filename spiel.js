@@ -130,14 +130,14 @@ function sample(S,p,a){
     let sk=S.sk;for(const s of r)if(s.q===3)sk=maskOf(s.a);else h[s.q]=s.a;
     return {h,sk}}
   return {h:S.h.map(x=>x.slice()),sk:S.sk}}
-function botPlay(S,a,level,ms=350){
+function botPlay(S,a,level,ms=350,fix=0){ // fix: feste Zahl von Versuchen statt Zeitgrenze
   const p=turnOf(S),L=legal(S.h[p],S.t,S.g);if(L.length===1)return L[0];
   if(level===0)return Math.random()<.3?L[Math.random()*L.length|0]:pol(S,p);
   if(level===1)return pol(S,p);
   // Augen, die p kennt: Skat-Augen nur als Alleinspieler ohne Handspiel
   const pub=S.eyes-skEyes(S.sk),sum=L.map(()=>0),end=Date.now()+ms;let n=0;
   const left=S.h[p].length,sgn=p===S.d?1:-1;
-  while(n<400&&(n<6||Date.now()<end)){
+  while(fix?n<fix:n<400&&(n<6||Date.now()<end)){
     const w=sample(S,p,a),cards=a.ouv||p===S.d&&!a.hand?a.cards:null;
     const dh=w.h[S.d],full=cards||[...dh,...S.dp,...maskCards(w.sk)],aw={...a,cards:full};
     for(let i=0;i<L.length;i++){
@@ -147,7 +147,14 @@ function botPlay(S,a,level,ms=350){
       else u=util(rollout(N,aw),aw);
       sum[i]+=u*sgn}
     n++}
-  let bi=0;for(let i=1;i<L.length;i++)if(sum[i]>sum[bi]+1e-9)bi=i;return L[bi]}
+  let bi=0;for(let i=1;i<L.length;i++)if(sum[i]>sum[bi]+1e-9)bi=i;
+  // Gegen den Null bei praktisch gleichwertigen Abwürfen die höchste Karte wählen, die kleinen bleiben wichtig
+  if(fix&&S.g===5&&sgn<0&&S.t.length&&FS[5][L[0]]!==FS[5][S.t[0]])return best(L.filter((c,i)=>sum[i]>=sum[bi]-n),c=>ST[5][c]);
+  return L[bi]}
+// Rat mit festem Zufall: dieselbe Lage ergibt immer denselben Rat, so lässt er sich vorab prüfen
+function festerRat(S,a,fix=S.h[turnOf(S)].length<5?120:500){const alt=Math.random;let z=(maskOf(S.h[turnOf(S)])^Math.imul(S.seen|0,2654435761)^maskOf(S.t)*7)|0;
+  Math.random=()=>{z=z+0x6D2B79F5|0;let t=Math.imul(z^z>>>15,1|z);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  try{return botPlay(S,a,2,0,fix)}finally{Math.random=alt}}
 const maskCards=m=>{const r=[];for(let c=0;c<32;c++)if(m&1<<c)r.push(c);return r};
 const skEyes=m=>maskCards(m).reduce((s,c)=>s+eye(c),0);
 // Güte eines Blattes nach dem Drücken
