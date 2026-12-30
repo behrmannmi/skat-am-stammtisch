@@ -1,6 +1,6 @@
 # Skat am Stammtisch
 
-Skat für die Familie, im Browser und als App auf dem Startbildschirm. Allein gegen den Computer oder live zusammen, jeder am eigenen Handy, Tablet oder PC. Ohne Konto und ohne App Store.
+Skat und Mau-Mau für die Familie, im Browser und als App auf dem Startbildschirm. Allein gegen den Computer oder live zusammen, jeder am eigenen Handy, Tablet oder PC. Ohne Konto und ohne App Store.
 
 ## Mitspielen
 
@@ -17,6 +17,7 @@ Auf den Startbildschirm: iPhone und iPad in Safari über „Teilen“ und „Zum
 - Spielleiter kann den Tisch zurücksetzen, die Mitspieler behalten ihre Plätze
 - Hilfe-Knopf für jeden Spieler: Reizwerte ausrechnen, Spielempfehlung mit Begründung, Karten zählen
 - Computergegner in drei Stärken, Hinwerfen mit Prüfung
+- Mau-Mau für zwei bis vier Spieler mit 13 wählbaren Hausregeln, etwa ob die 9 die 7 sticht oder Bube auf Bube erlaubt ist
 - Deutsches und französisches Blatt, Hoch- und Querformat
 
 ## Technik
@@ -26,6 +27,7 @@ Reine statische Seite ohne Server und ohne Build-Schritt.
 | Datei | Aufgabe |
 |---|---|
 | `spiel.js` | Regeln, Computergegner, Prüfung beim Hinwerfen |
+| `maumau.js` | Mau-Mau: Regeln, Hausregeln, Computergegner, Anzeige |
 | `app.js` | Oberfläche und Spielleitung auf dem Gerät des Gastgebers |
 | `verbindung.js` | Einladung und Live-Verbindung |
 | `sw.js` | Speichert die App für das Spielen ohne Internet |
